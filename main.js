@@ -1,7 +1,7 @@
 // main.js: Haupteinstiegspunkt der Anwendung.
 // Initialisiert das Spiel und verbindet Event-Listener mit den entsprechenden Aktionen.
 
-import *- as dom from './dom.js';
+import * as dom from './dom.js';
 import { state, globalSettings, updateGlobalSetting } from './state.js';
 import { setupAudio } from './audio.js';
 import { playBoardingSequence, updateScoreModal } from './ui.js';
@@ -10,8 +10,21 @@ import { rollDice, selectScore, toggleKeep, restoreLastPlayerState } from './gam
 document.addEventListener('DOMContentLoaded', () => {
     // --- EVENT LISTENERS ---
     dom.startGameButton.addEventListener('click', () => {
+        console.log("Start-Button geklickt");
         state.playerName = dom.playerNameInput.value || 'Spieler 1';
-        Tone.start().then(setupAudio).then(playBoardingSequence);
+        console.log("Spielername gesetzt:", state.playerName);
+        
+        Tone.start().then(() => {
+            console.log("Tone.start erfolgreich");
+            return setupAudio();
+        }).then(() => {
+            console.log("setupAudio erfolgreich");
+            return playBoardingSequence();
+        }).then(() => {
+            console.log("playBoardingSequence erfolgreich");
+        }).catch(err => {
+            console.error("Fehler in der Start-Sequenz:", err);
+        });
     });
 
     dom.rollButton.addEventListener('click', rollDice);
@@ -34,8 +47,12 @@ document.addEventListener('DOMContentLoaded', () => {
         updateGlobalSetting('sound', e.target.checked);
         Tone.Master.mute = !globalSettings.sound;
     });
-    dom.screenshotToggle.addEventListener('change', (e) => updateGlobalSetting('screenshots', e.target.checked));
-    dom.logToggle.addEventListener('change', (e) => updateGlobalSetting('logGame', e.target.checked));
+    dom.screenshotToggle.addEventListener('change', (e) => {
+        updateGlobalSetting('screenshots', e.target.checked);
+    });
+    dom.logToggle.addEventListener('change', (e) => {
+        updateGlobalSetting('logGame', e.target.checked);
+    });
 
     dom.diceElements.forEach(die => {
         die.addEventListener('click', () => toggleKeep(parseInt(die.dataset.index)));

@@ -1,20 +1,60 @@
-// audio.js: Definiert und initialisiert alle Audio-Elemente mit Tone.js.
+// audio.js: Verwaltet die Sound-Engine mit Tone.js.
 
-export let computerVoice, confirmBeep, warpSound, shaker, singleHit, shakeLoop, computerChatter, computerChatterSeq;
+let synth;
 
-export function setupAudio() {
-    const filter = new Tone.AutoFilter("4n").toDestination().start();
-    computerVoice = new Tone.AMSynth({ harmonicity: 1.5, envelope: { attack: 0.01, decay: 0.2, sustain: 0.1, release: 0.1 }, modulation: { type: "sine" }, modulationEnvelope: { attack: 0.01, decay: 0.1, sustain: 0.2, release: 0.1 } }).connect(filter);
-    confirmBeep = new Tone.Synth({ oscillator: { type: "sine" }, envelope: { attack: 0.005, decay: 0.1, sustain: 0.1, release: 0.1 } }).toDestination();
-    warpSound = new Tone.NoiseSynth({ noise: { type: "pink" }, envelope: { attack: 0.1, decay: 1.5, sustain: 0, release: 0.1 } }).toDestination();
-    shaker = new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: 0.001, decay: 0.05, sustain: 0 } }).toDestination();
-    shaker.volume.value = -20;
-    singleHit = new Tone.MembraneSynth({ octaves: 4, pitchDecay: 0.1, envelope: { attack: 0.001, decay: 0.2, sustain: 0 } }).toDestination();
-    singleHit.volume.value = -10;
-    shakeLoop = new Tone.Loop(time => { shaker.triggerAttack(time); }, "16n").start(0);
-    computerChatter = new Tone.Synth({ oscillator: { type: "sawtooth" }, volume: -25, envelope: { attack: 0.01, decay: 0.1, sustain: 0.05, release: 0.1 } }).toDestination();
-    const notes = ["C4", "D4", "E4", "G4", "A4", null, "E4", null];
-    computerChatterSeq = new Tone.Sequence((time, note) => {
-        if (note) computerChatter.triggerAttackRelease(note, "32n", time);
-    }, notes, "16n").start(0);
+/**
+ * Initialisiert die Audio-Engine und die Synthesizer.
+ */
+export async function setupAudio() {
+    // Prüfen, ob Tone.js global verfügbar ist
+    if (typeof Tone === 'undefined') {
+        console.error("Tone.js wurde nicht gefunden. Bitte prüfe das CDN-Link in index.html");
+        return;
+    }
+
+    // Tone.js erfordert eine Benutzerinteraktion, um den Audio-Kontext zu starten.
+    // Das wird bereits in main.js über Tone.start() abgefangen.
+    
+    // Wir verwenden einen einfacheren Synth, falls PolySynth Probleme macht
+    try {
+        synth = new Tone.PolySynth(Tone.Synth).toDestination();
+        console.log("Audio-Engine initialisiert.");
+    } catch (e) {
+        console.error("Fehler beim Initialisieren des Synths:", e);
+        // Fallback auf einfachen Synth
+        synth = new Tone.Synth().toDestination();
+    }
 }
+
+/**
+ * Spielt einen "Click"-Sound ab.
+ */
+export const playClick = () => {
+    if (!synth) return;
+    synth.triggerAttackRelease("C4", "16n");
+};
+
+/**
+ * Spielt einen "Roll"-Sound ab.
+ */
+export const playRoll = () => {
+    if (!synth) return;
+    synth.triggerAttackRelease("G3", "8n");
+};
+
+/**
+ * Spielt einen "Success"-Sound ab (z.B. beim Punkt-Eintrag).
+ */
+export const playSuccess = () => {
+    if (!synth) return;
+    synth.triggerAttackRelease(["C4", "E4", "G4"], "8n");
+};
+
+/**
+ * Spielt eine Sound-Sequenz für die Boarding-Phase ab.
+ */
+export const playBoardingSequence = async () => {
+    playClick();
+    await new Promise(r => setTimeout(r, 500));
+    playClick();
+};

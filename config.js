@@ -1,17 +1,31 @@
-// config.js: Enthält statische Konfigurationsdaten und Konstanten für das Spiel.
+// config.js: Zentrale Definition der Spielregeln und Konfigurationen.
 
-export const CATEGORIES = [
-    { id: 'ones', name: 'Einser', isUpper: true, value: 1 }, { id: 'twos', name: 'Zweier', isUpper: true, value: 2 }, { id: 'threes', name: 'Dreier', isUpper: true, value: 3 },
-    { id: 'fours', name: 'Vierer', isUpper: true, value: 4 }, { id: 'fives', name: 'Fünfer', isUpper: true, value: 5 }, { id: 'sixes', name: 'Sechser', isUpper: true, value: 6 },
-    { id: 'upperTotal', name: 'Summe Oben', isTotal: true }, { id: 'bonus', name: 'Bonus (63+)', isTotal: true },
-    { id: 'upperGrandTotal', name: 'Gesamt Oben', isTotal: true }, { id: 'threeOfAKind', name: '3er-Pasch', isUpper: false },
-    { id: 'fourOfAKind', name: '4er-Pasch', isUpper: false }, { id: 'Full House', name: 'Full House', isUpper: false },
-    { id: 'smallStraight', name: 'Kl. Straße', isUpper: false }, { id: 'largeStraight', name: 'Gr. Straße', isUpper: false },
-    { id: 'kniffel', name: 'TRIFFEL', isUpper: false }, { id: 'chance', name: 'Chance', isUpper: false },
-    { id: 'lowerTotal', name: 'Summe Unten', isTotal: true }, { id: 'grandTotal', name: 'Gesamt', isTotal: true },
-];
-export const TOP_DOWN_ORDER = ['ones', 'twos', 'threes', 'fours', 'fives', 'sixes', 'threeOfAKind', 'fourOfAKind', 'Full House', 'smallStraight', 'largeStraight', 'kniffel', 'chance'];
-export const STAR_TREK_NAMES = ['Data', 'Spock', 'Worf', 'Picard', 'Riker', 'Geordi', 'Seven of Nine', 'Janeway', 'Sisko'];
-export const COLUMN_MULTIPLIERS = { col1: 1, col2: 2, col3: 2, col4: 3 };
-export const dieIconSVG = `<svg width="24" height="24" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5.15 28.33L50 5L94.85 28.33V71.67L50 95L5.15 71.67V28.33Z" stroke="var(--lcars-tan)" stroke-width="5"/><path d="M5.15 28.33L50 50M94.85 28.33L50 50M5.15 71.67L50 50" stroke="var(--lcars-tan)" stroke-width="3"/></svg>`;
-export const lockIconSVG = `<svg class="lock-icon" viewBox="0 0 24 24"><path stroke="var(--lcars-tan)" stroke-width="2" fill="var(--lcars-bg)" d="M12 1.5A5.25 5.25 0 006.75 6.75v3H6a3 3 0 00-3 3v7.5a3 3 0 003 3h12a3 3 0 003-3v-7.5a3 3 0 00-3-3h-.75v-3A5.25 5.25 0 0012 1.5zM8.25 6.75a3.75 3.75 0 017.5 0v3H8.25v-3z"></path></svg>`;
+export const CONFIG = {
+    COLUMNS: 4,
+    ROWS: 5,
+    MULTIPLIERS: [1, 2, 2, 3], // Spalte 1 (x1), Spalte 2 (x2), Spalte 3 (x2), Spalte 4 (x3)
+    
+    // Regeln für die Spalten
+    RULES: {
+        COL_0: { name: 'Normal', type: 'free' }, 
+        COL_1: { name: 'Top-Down', type: 'ordered', direction: 'down' }, 
+        COL_2: { name: 'Bottom-Up', type: 'ordered', direction: 'up' }, 
+        COL_3: { name: 'First-Throw-Only', type: 'restricted' } 
+    },
+
+    // Definition der Würfel-Aktionen
+    ACTIONS: {
+        ROLL: 'roll',
+        KEEP: 'keep',
+        SELECT_SCORE: 'select_score',
+        UNDO: 'undo',
+        NEW_GAME: 'new_game'
+    }
+};
+
+/**
+ * Hilfsfunktion zur Validierung von Bewegungen (Platzhalter für Erweiterungen)
+ */
+export function isValidMove(column, row, scores, turn) {
+    return true; 
+}
