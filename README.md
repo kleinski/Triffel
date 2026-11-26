@@ -13,7 +13,7 @@ Dieses Spiel wurde als Einzelspieler-Erlebnis konzipiert, bei dem du gegen einen
  * Keine Installation nötig: Das gesamte Spiel ist in einer einzigen HTML-Datei enthalten und kann direkt im Browser geöffnet werden.
 🚀 How to Play
 Spielstart
- * Öffne die Datei: Lade die triffel.html herunter und öffne sie in einem modernen Webbrowser (z.B. Chrome, Firefox).
+ * Lokal: Öffne `index.html` direkt in einem modernen Browser (z. B. Chrome, Firefox).
  * Namen eingeben: Gib deinen Captain's Namen ein.
  * Mission starten: Klicke auf "MISSION STARTEN", um das Spiel zu beginnen.
 Spielablauf
@@ -23,7 +23,7 @@ Du und dein KI-Gegner seid abwechselnd am Zug. Ein Zug besteht aus bis zu drei W
  * Ergebnis eintragen:
    * Nach jedem Wurf kannst du deinen Zug beenden und ein Ergebnis eintragen.
    * Klicke auf ein verfügbares Feld in der Tabelle, um die Punkte gutzuschreiben.
-   * Vorschau: Nach Wurf 1 & 2 werden dir mögliche Punktgewinne dezent farblich markiert.
+   * Vorschau: Nach Wurf 1 & 2 werden dir mögliche Punktwerte in den verfügbaren Feldern farblich markiert angezeigt.
    * Finale Auswahl: Nach dem 3. Wurf siehst du die exakten Punktwerte (blaue Felder) und die Option zum Streichen (rote Felder mit 'X').
    * Eine einmal getroffene Auswahl ist final und beendet deinen Zug.
 Ziel des Spiels
@@ -37,8 +37,8 @@ Dieses Spiel ist als in sich geschlossene Web-Anwendung konzipiert.
    * Tone.js: Für die prozedurale Erzeugung der Soundeffekte.
    * Google Fonts: Für die thematisch passende Schriftart "Orbitron".
 🌐 Hosting
-Da es sich um eine einzelne, statische HTML-Datei handelt, ist das Hosten extrem einfach:
- * Lokal: Öffne die triffel.html direkt von deiner Festplatte in einem Browser.
- * Kostenlos (empfohlen): Lade die Datei in ein Repository auf GitHub Pages oder ziehe sie per Drag & Drop auf Netlify. Innerhalb von Minuten ist dein Spiel online verfügbar.
+Da es sich um eine statische Webanwendung handelt, ist das Hosten extrem einfach:
+ * Lokal: Öffne `index.html` direkt per `file://` oder starte optional `python3 -m http.server 8000` und öffne `http://localhost:8000/`.
+ * Kostenlos (empfohlen): Lade die Dateien in ein Repository auf GitHub Pages oder ziehe sie per Drag & Drop auf Netlify. Innerhalb von Minuten ist dein Spiel online verfügbar.
  * Eigener Webspace: Lade die Datei auf einen beliebigen Webserver hoch, der statische HTML-Seiten ausliefern kann.
 Viel Erfolg und lebe lang und in Frieden. 🖖

@@ -7,10 +7,170 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <link rel="stylesheet" href="style.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400..900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --lcars-bg: #000000;
+            --lcars-blue: #6699FF;
+            --lcars-orange: #FF9900;
+            --lcars-purple: #CC99FF;
+            --lcars-tan: #FFCC99;
+            --lcars-text: #E0E0E0;
+            --lcars-purple-translucent: rgba(204, 153, 255, 0.4);
+            --lcars-red: #CC0000;
+            --lcars-red-hover: #FF3333;
+            --lcars-filled-bg: #2A2A2A; 
+            --lcars-filled-text: #E0E0E0;
+            --lcars-filled-border: #444444;
+            --lcars-divider-color: #6699FF;
+        }
+        body {
+            font-family: 'Orbitron', sans-serif;
+            background-color: var(--lcars-bg);
+            color: var(--lcars-text);
+            overflow-x: hidden;
+        }
+        .lcars-container {
+            background-color: var(--lcars-bg);
+            border: 2px solid var(--lcars-blue);
+            border-radius: 1rem;
+            padding: 1rem;
+        }
+        .dice-container {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+        }
+        .dice {
+            width: 60px;
+            height: 60px;
+            border-radius: 0.5rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            background-color: var(--lcars-tan);
+            color: var(--lcars-bg);
+            border: 2px solid var(--lcars-orange);
+            padding: 0.5rem;
+            position: relative;
+        }
+        .dice.kept {
+            background-color: var(--lcars-purple);
+            border-color: var(--lcars-tan);
+        }
+        @keyframes better-roll {
+            0%   { transform: translateY(0px) rotate(0deg); }
+            25%  { transform: translateY(-10px) rotate(90deg); }
+            50%  { transform: translateY(0px) rotate(180deg); }
+            75%  { transform: translateY(-5px) rotate(270deg); }
+            100% { transform: translateY(0px) rotate(360deg); }
+        }
+        .dice.rolling {
+            animation: better-roll 0.6s ease-in-out infinite;
+        }
+        .lock-icon {
+            position: absolute;
+            bottom: -5px;
+            right: -5px;
+            width: 20px;
+            height: 20px;
+            display: none;
+        }
+        .dice.kept .lock-icon {
+            display: block;
+        }
+        .die-face { width: 100%; height: 100%; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 4px; }
+        .die-face .dot { background-color: var(--lcars-bg); border-radius: 50%; }
+        .face-1 { grid-template-areas: ". . ." ". a ." ". . ."; } .face-1 .dot:nth-child(1) { grid-area: a; }
+        .face-2 { grid-template-areas: "a . ." ". . ." ". . b"; } .face-2 .dot:nth-child(1) { grid-area: a; } .face-2 .dot:nth-child(2) { grid-area: b; }
+        .face-3 { grid-template-areas: "a . ." ". b ." ". . c"; } .face-3 .dot:nth-child(1) { grid-area: a; } .face-3 .dot:nth-child(2) { grid-area: b; } .face-3 .dot:nth-child(3) { grid-area: c; }
+        .face-4 { grid-template-areas: "a . b" ". . ." "c . d"; } .face-4 .dot:nth-child(1) { grid-area: a; } .face-4 .dot:nth-child(2) { grid-area: b; } .face-4 .dot:nth-child(3) { grid-area: c; } .face-4 .dot:nth-child(4) { grid-area: d; }
+        .face-5 { grid-template-areas: "a . b" ". c ." "d . e"; } .face-5 .dot:nth-child(1) { grid-area: a; } .face-5 .dot:nth-child(2) { grid-area: b; } .face-5 .dot:nth-child(3) { grid-area: c; } .face-5 .dot:nth-child(4) { grid-area: d; } .face-5 .dot:nth-child(5) { grid-area: e; }
+        .face-6 { grid-template-areas: "a . b" "c . d" "e . f"; } .face-6 .dot:nth-child(1) { grid-area: a; } .face-6 .dot:nth-child(2) { grid-area: b; } .face-6 .dot:nth-child(3) { grid-area: c; } .face-6 .dot:nth-child(4) { grid-area: d; } .face-6 .dot:nth-child(5) { grid-area: e; } .face-6 .dot:nth-child(6) { grid-area: f; }
+        .lcars-button { background-color: var(--lcars-blue); color: var(--lcars-bg); font-weight: 700; padding: 0.75rem 1.5rem; border: none; cursor: pointer; transition: background-color 0.2s; border-radius: 0.5rem; display: flex; align-items: center; gap: 0.5rem; }
+        .lcars-button:hover:not(:disabled) { background-color: var(--lcars-purple); }
+        .lcars-button:disabled { background-color: #555; color: #999; cursor: not-allowed; }
+        .score-cell { min-width: 40px; height: 36px; text-align: center; vertical-align: middle; font-weight: 700; transition: background-color 0.2s, box-shadow 0.3s; border-color: #333; }
+        .score-cell.available { cursor: pointer; }
+        .score-cell.available.potential-score { background-color: var(--lcars-purple-translucent); color: var(--lcars-text); }
+        .score-cell.available.potential-score:hover { background-color: var(--lcars-purple); color: var(--lcars-bg); }
+        .score-cell.available[data-player="player"]:not(.potential-score):not(.strikeable) { background-color: var(--lcars-blue); color: var(--lcars-bg); }
+        .score-cell.available[data-player="player"]:not(.potential-score):not(.strikeable):hover { background-color: var(--lcars-purple); }
+        .score-cell.filled:not(.struck) {
+            background-color: var(--lcars-filled-bg);
+            color: var(--lcars-filled-text);
+            border-color: var(--lcars-filled-border);
+        }
+        .score-cell.strikeable { background-color: var(--lcars-red); color: var(--lcars-text); }
+        .score-cell.strikeable:hover { background-color: var(--lcars-red-hover); }
+        .score-cell.ai-thinking { background-color: var(--lcars-purple); color: var(--lcars-bg); transition: background-color 0.1s ease-in; }
+        .score-cell.struck { text-decoration: line-through; color: #888; background-color: var(--lcars-filled-bg); }
+        .score-cell.last-ai-move { box-shadow: inset 0 0 8px 2px var(--lcars-orange); }
+        .category-name { font-weight: 600; text-align: left; padding: 0.5rem; background-color: var(--lcars-filled-bg); color: var(--lcars-filled-text); border-radius: 1rem 0 0 1rem; }
+        .player-header { background-color: var(--lcars-filled-bg); color: var(--lcars-filled-text); padding: 0.5rem; font-size: 1rem; transition: background-color 0.3s ease-in-out, box-shadow 0.5s; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(102, 153, 255, 0.7); } 70% { box-shadow: 0 0 10px 15px rgba(102, 153, 255, 0); } 100% { box-shadow: 0 0 0 0 rgba(102, 153, 255, 0); } }
+        .player-header.active-player { background-color: var(--lcars-blue); animation: pulse 2s infinite; }
+        .total-row { font-weight: bold; background-color: #222; }
+        .modal-backdrop { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.85); display: flex; justify-content: center; align-items: center; z-index: 50; transition: opacity 0.5s; }
+        .modal-content { background-color: transparent; border: none; text-align: center; }
+        .setup-input { width: 100%; padding: 0.75rem; border-radius: 0; background-color: var(--lcars-bg); border: 2px solid var(--lcars-tan); color: var(--lcars-tan); margin-bottom: 1rem; }
+        .boarding-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 100; display: flex; justify-content: center; align-items: center; flex-direction: column; opacity: 0; visibility: hidden; transition: opacity 0.5s, visibility 0.5s; }
+        .boarding-screen.active { opacity: 1; visibility: visible; }
+        .boarding-text { color: var(--lcars-blue); font-size: 1.5rem; margin: 0.5rem; text-shadow: 0 0 5px var(--lcars-blue); opacity: 0; transition: opacity 0.5s; }
+        .confetti { position: absolute; width: 10px; height: 10px; background-color: var(--lcars-orange); opacity: 0; z-index: 100; border-radius: 50%; }
+        /* Divider Styles */
+        .player-divider {
+            border-left-width: 3px !important;
+            border-left-color: var(--lcars-divider-color) !important;
+        }
+        .section-divider > td {
+            border-top-width: 1px !important;
+            border-top-color: #333 !important;
+        }
+        .corner-button {
+            min-width: auto;
+            padding: 0.5rem;
+            border-radius: 9999px;
+            width: 48px;
+            height: 48px;
+            justify-content: center;
+        }
+        /* Toggle Switch Styles */
+        .toggle-label { display: flex; align-items: center; justify-content: space-between; cursor: pointer; width: 100%; padding: 0.5rem 0; }
+        .toggle-switch { position: relative; display: inline-block; width: 60px; height: 34px; }
+        .toggle-switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 34px; }
+        .slider:before { position: absolute; content: ""; height: 26px; width: 26px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: var(--lcars-blue); }
+        input:checked + .slider:before { transform: translateX(26px); }
+        /* Range Slider Styles */
+        .slider-range {
+            background: #333;
+            outline: none;
+        }
+        .slider-range::-webkit-slider-thumb {
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: var(--lcars-blue);
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        .slider-range::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: var(--lcars-blue);
+            cursor: pointer;
+            border-radius: 50%;
+            border: none;
+        }
+    </style>
 </head>
 <body class="p-4 md:p-8 relative">
 
@@ -99,7 +259,7 @@
                      <ul class="list-disc list-inside ml-4 space-y-1">
                         <li>Du hast bis zu 3 Würfe pro Zug.</li>
                         <li>Nach jedem Wurf kannst du ein Ergebnis eintragen, indem du auf ein verfügbares Feld klickst.</li>
-                        <li>Nach dem 1. und 2. Wurf werden dir Felder, in denen du punkten könntest, nur <strong style="color: var(--lcars-purple-translucent); background-color: #555; padding: 0 4px;">farblich markiert</strong>. Felder mit 0 Punkten werden nicht angezeigt.</li>
+                        <li>Nach dem 1. und 2. Wurf werden dir mögliche Punktwerte in freien Feldern <strong style="color: var(--lcars-text); background-color: var(--lcars-purple-translucent); padding: 0 4px;">farblich markiert</strong> als Vorschau angezeigt. Felder mit 0 Punkten werden erst nach dem 3. Wurf zum Streichen eingeblendet.</li>
                         <li>Nach dem 3. Wurf (oder wenn du alle Würfel behältst), werden dir die finalen Punktwerte und die 'X'-Option zum Streichen angezeigt.</li>
                     </ul>
                 </div>
@@ -159,20 +319,20 @@
                     
                     <div class="space-y-4">
                         <div>
-                            <label class="block mb-2 text-sm">Kurze Pausen: <span id="delay-short-value">1.0s</span></label>
-                            <input type="range" id="delay-short" min="300" max="3000" step="100" value="1000" 
+                            <label class="block mb-2 text-sm">Kurze Pausen: <span id="delay-short-value">0.6s</span></label>
+                            <input type="range" id="delay-short" min="200" max="3000" step="100" value="600" 
                                    class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer slider-range">
                         </div>
                         
                         <div>
-                            <label class="block mb-2 text-sm">Mittlere Pausen: <span id="delay-medium-value">1.5s</span></label>
-                            <input type="range" id="delay-medium" min="500" max="4000" step="100" value="1500" 
+                            <label class="block mb-2 text-sm">Mittlere Pausen: <span id="delay-medium-value">0.9s</span></label>
+                            <input type="range" id="delay-medium" min="300" max="4000" step="100" value="900" 
                                    class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer slider-range">
                         </div>
                         
                         <div>
-                            <label class="block mb-2 text-sm">Lange Pausen: <span id="delay-long-value">2.0s</span></label>
-                            <input type="range" id="delay-long" min="1000" max="5000" step="100" value="2000" 
+                            <label class="block mb-2 text-sm">Lange Pausen: <span id="delay-long-value">1.2s</span></label>
+                            <input type="range" id="delay-long" min="400" max="5000" step="100" value="1200" 
                                    class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer slider-range">
                         </div>
                     </div>
@@ -192,7 +352,7 @@
     <!-- Undo Modal -->
     <div id="undo-modal" class="modal-backdrop hidden">
         <div class="modal-content w-full max-w-md lcars-container">
-            <h2 class="text-2xl font-bold mb-4 text-lcars-orange">Reset?</h2>
+            <h2 class="text-2xl font-bold mb-4 text-lcars-orange">Zug rückgängig machen?</h2>
             <div class="flex justify-center gap-4">
                 <button id="undo-yes-button" class="lcars-button">Ja</button>
                 <button id="undo-no-button" class="lcars-button" style="background-color: var(--lcars-red);">Nein</button>
@@ -200,7 +360,1382 @@
         </div>
     </div>
 
-<script type="module" src="main.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // --- DOM ELEMENTS ---
+    const setupScreen = document.getElementById('setup-screen');
+    const gameContainer = document.getElementById('game-container');
+    const startGameButton = document.getElementById('start-game-button');
+    const playerNameInput = document.getElementById('player-name');
+    const rollButton = document.getElementById('roll-button');
+    const diceElements = document.querySelectorAll('.dice');
+    const scoreboardHeader = document.getElementById('scoreboard-header');
+    const scoreboardBody = document.getElementById('scoreboard-body');
+    const rollsLeftIcons = document.getElementById('rolls-left-icons');
+    const gameOverModal = document.getElementById('game-over-modal');
+    const winnerInfo = document.getElementById('winner-info');
+    const finalScoresTable = document.getElementById('final-scores-table');
+    const newGameButton = document.getElementById('new-game-button');
+    const boardingScreen = document.getElementById('boarding-screen');
+    const boardingTextContainer = document.getElementById('boarding-text-container');
+    const helpButton = document.getElementById('help-button');
+    const helpModal = document.getElementById('help-modal');
+    const closeHelpButton = document.getElementById('close-help-button');
+    const showScoreButton = document.getElementById('show-score-button');
+    const scoreModal = document.getElementById('score-modal');
+    const scoreModalContent = document.getElementById('score-modal-content');
+    const closeScoreButton = document.getElementById('close-score-button');
+    const missionAnalysisModal = document.getElementById('mission-analysis-modal');
+    const missionAnalysisTextContainer = document.getElementById('mission-analysis-text-container');
+    const settingsButton = document.getElementById('settings-button');
+    const settingsButtonSetup = document.getElementById('settings-button-setup');
+    const settingsModal = document.getElementById('settings-modal');
+    const closeSettingsButton = document.getElementById('close-settings-button');
+    const soundToggle = document.getElementById('sound-toggle');
+    const screenshotToggle = document.getElementById('screenshot-toggle');
+    const logToggle = document.getElementById('log-toggle');
+    const undoButton = document.getElementById('undo-button');
+    const undoModal = document.getElementById('undo-modal');
+    const undoYesButton = document.getElementById('undo-yes-button');
+    const undoNoButton = document.getElementById('undo-no-button');
+
+    // --- GAME STATE & CONSTANTS ---
+    let state = {};
+    let audioInitialized = false;
+    let globalSettings = {
+        sound: true,
+        screenshots: false,
+        logGame: false,
+        aiDelayShort: 600,     // Kurze Delays (vor erstem Wurf / nach Würfelauswahl)
+        aiDelayMedium: 900,    // Mittlere Delays (zwischen Würfen)
+        aiDelayLong: 1200      // Lange Delays (Highlight beim Eintragen)
+    };
+    let computerVoice, confirmBeep, warpSound, shaker, singleHit, shakeLoop, computerChatter, computerChatterSeq;
+    const CATEGORIES = [
+        { id: 'ones', name: 'Einser', isUpper: true, value: 1 }, { id: 'twos', name: 'Zweier', isUpper: true, value: 2 }, { id: 'threes', name: 'Dreier', isUpper: true, value: 3 },
+        { id: 'fours', name: 'Vierer', isUpper: true, value: 4 }, { id: 'fives', name: 'Fünfer', isUpper: true, value: 5 }, { id: 'sixes', name: 'Sechser', isUpper: true, value: 6 },
+        { id: 'upperTotal', name: 'Summe Oben', isTotal: true }, { id: 'bonus', name: 'Bonus (63+)', isTotal: true },
+        { id: 'upperGrandTotal', name: 'Gesamt Oben', isTotal: true }, { id: 'threeOfAKind', name: '3er-Pasch', isUpper: false },
+        { id: 'fourOfAKind', name: '4er-Pasch', isUpper: false }, { id: 'Full House', name: 'Full House', isUpper: false },
+        { id: 'smallStraight', name: 'Kl. Straße', isUpper: false }, { id: 'largeStraight', name: 'Gr. Straße', isUpper: false },
+        { id: 'kniffel', name: 'TRIFFEL', isUpper: false }, { id: 'chance', name: 'Chance', isUpper: false },
+        { id: 'lowerTotal', name: 'Summe Unten', isTotal: true }, { id: 'grandTotal', name: 'Gesamt', isTotal: true },
+    ];
+    const TOP_DOWN_ORDER = ['ones', 'twos', 'threes', 'fours', 'fives', 'sixes', 'threeOfAKind', 'fourOfAKind', 'Full House', 'smallStraight', 'largeStraight', 'kniffel', 'chance'];
+    const STAR_TREK_NAMES = ['Data', 'Spock', 'Worf', 'Picard', 'Riker', 'Geordi', 'Seven of Nine', 'Janeway', 'Sisko'];
+    const COLUMN_MULTIPLIERS = { col1: 1, col2: 2, col3: 2, col4: 3 };
+    const dieIconSVG = `<svg width="24" height="24" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5.15 28.33L50 5L94.85 28.33V71.67L50 95L5.15 71.67V28.33Z" stroke="var(--lcars-tan)" stroke-width="5"/><path d="M5.15 28.33L50 50M94.85 28.33L50 50M5.15 71.67L50 50" stroke="var(--lcars-tan)" stroke-width="3"/></svg>`;
+    const lockIconSVG = `<svg class="lock-icon" viewBox="0 0 24 24"><path stroke="var(--lcars-tan)" stroke-width="2" fill="var(--lcars-bg)" d="M12 1.5A5.25 5.25 0 006.75 6.75v3H6a3 3 0 00-3 3v7.5a3 3 0 003 3h12a3 3 0 003-3v-7.5a3 3 0 00-3-3h-.75v-3A5.25 5.25 0 0012 1.5zM8.25 6.75a3.75 3.75 0 017.5 0v3H8.25v-3z"></path></svg>`;
+    const AI_PRIORITY = { A_HIGH_VALUE: 0, B_BONUS_SECTION: 1, C_COLUMN1_BUFFER: 2, D_CHANCE: 3, E_STRATEGIC_STRIKE: 4, F_STANDARD_STRIKE: 5, G_REROLL: 6, H_EMERGENCY_STRIKE: 7 };
+
+
+    // --- INITIALIZATION ---
+    function initGame() {
+        state = {
+            playerName: playerNameInput.value || 'Spieler 1',
+            computerName: STAR_TREK_NAMES[Math.floor(Math.random() * STAR_TREK_NAMES.length)],
+            aiDifficulty: 'hard',
+            currentPlayer: 'player',
+            rollsLeft: 3,
+            dice: [0, 0, 0, 0, 0],
+            firstRollDice: [],
+            kept: [false, false, false, false, false],
+            gamePhase: 'beforeRoll',
+            turn: 1,
+            scores: { player: createPlayerScores(), computer: createPlayerScores() },
+            hasRolledMoreThanOnce: false,
+            lastAiMove: null,
+            screenshotCounter: 1,
+            gameLog: [],
+            settings: { ...globalSettings },
+            lastPlayerState: null,
+            undoUsedThisTurn: false,
+        };
+        state.turnId = 1; // Eindeutige ID für jeden Zug, um asynchrone Züge abzubrechen
+        gameContainer.classList.remove('hidden');
+        buildScoreboard();
+        startTurn();
+    }
+
+    function createPlayerScores() {
+        const scores = {};
+        for (let i = 1; i <= 4; i++) {
+            scores[`col${i}`] = {};
+            CATEGORIES.forEach(cat => { if (!cat.isTotal) scores[`col${i}`][cat.id] = null; });
+            scores[`col${i}`].sequentialFieldAttempts = {};
+            TOP_DOWN_ORDER.forEach(catId => scores[`col${i}`].sequentialFieldAttempts[catId] = 0);
+        }
+        return scores;
+    }
+
+    // --- AUDIO & BOARDING ---
+    function setupAudio() {
+        if (audioInitialized || typeof Tone === 'undefined') return;
+        const filter = new Tone.AutoFilter("4n").toDestination().start();
+        computerVoice = new Tone.AMSynth({ harmonicity: 1.5, envelope: { attack: 0.01, decay: 0.2, sustain: 0.1, release: 0.1 }, modulation: { type: "sine" }, modulationEnvelope: { attack: 0.01, decay: 0.1, sustain: 0.2, release: 0.1 } }).connect(filter);
+        confirmBeep = new Tone.Synth({ oscillator: { type: "sine" }, envelope: { attack: 0.005, decay: 0.1, sustain: 0.1, release: 0.1 } }).toDestination();
+        warpSound = new Tone.NoiseSynth({ noise: { type: "pink" }, envelope: { attack: 0.1, decay: 1.5, sustain: 0, release: 0.1 } }).toDestination();
+        shaker = new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: 0.001, decay: 0.05, sustain: 0 } }).toDestination();
+        shaker.volume.value = -20;
+        singleHit = new Tone.MembraneSynth({ octaves: 4, pitchDecay: 0.1, envelope: { attack: 0.001, decay: 0.2, sustain: 0 } }).toDestination();
+        singleHit.volume.value = -10;
+        shakeLoop = new Tone.Loop(time => { shaker.triggerAttack(time); }, "16n");
+        computerChatter = new Tone.Synth({ oscillator: { type: "sawtooth" }, volume: -25, envelope: { attack: 0.01, decay: 0.1, sustain: 0.05, release: 0.1 } }).toDestination();
+        const notes = ["C4", "D4", "E4", "G4", "A4", null, "E4", null];
+        computerChatterSeq = new Tone.Sequence((time, note) => {
+            if (note) computerChatter.triggerAttackRelease(note, "32n", time);
+        }, notes, "16n");
+        Tone.Master.mute = !globalSettings.sound;
+        audioInitialized = true;
+    }
+    async function playBoardingSequence() {
+        setupScreen.style.opacity = 0;
+        await new Promise(r => setTimeout(r, 500));
+        setupScreen.classList.add('hidden');
+        boardingScreen.style.opacity = '';
+        boardingScreen.classList.add('active');
+        if (globalSettings.sound && confirmBeep) confirmBeep.triggerAttackRelease("C5", "8n");
+        const lines = ["INITIALISIERE WARPKERN...", "SYNCHRONISIERE TRIFFEL-MATRIX...", "KALIBRIERE WAHRSCHEINLICHKEITS-ANTRIEBE...", `WILLKOMMEN AUF DER BRÜCKE, CAPTAIN ${state.playerName.toUpperCase()}`];
+        for (const line of lines) {
+            const p = document.createElement('p');
+            p.className = 'boarding-text';
+            p.textContent = line;
+            boardingTextContainer.innerHTML = '';
+            boardingTextContainer.appendChild(p);
+            if (globalSettings.sound && computerVoice) computerVoice.triggerAttackRelease("C2", "1n");
+            await new Promise(r => setTimeout(r, 100));
+            p.style.opacity = 1;
+            await new Promise(r => setTimeout(r, 1500));
+        }
+        if (globalSettings.sound && warpSound) warpSound.triggerAttack();
+        await new Promise(r => setTimeout(r, 500));
+        boardingScreen.style.opacity = 0;
+        await new Promise(r => setTimeout(r, 500));
+        boardingScreen.classList.remove('active');
+        boardingScreen.style.opacity = '';
+        initGame();
+    }
+
+    // --- UI RENDERING ---
+    function createDieFace(value, index) { if (value === 0 || (state.gamePhase === 'rolling' && !state.kept[index])) { return '?'; } let dots = ''; for (let i = 0; i < value; i++) { dots += '<div class="dot"></div>'; } return `<div class="die-face face-${value}">${dots}</div>${lockIconSVG}`; }
+    
+    function buildScoreboard() {
+        scoreboardHeader.innerHTML = `
+            <tr class="border-b-2 border-lcars-blue">
+                <th class="p-2 text-left">KATEGORIE</th>
+                <th colspan="4" class="p-2 player-header" id="player-header-p1">${state.playerName.toUpperCase()}</th>
+                <th colspan="4" class="p-2 player-header player-divider" id="player-header-p2">${state.computerName.toUpperCase()}</th>
+            </tr>
+            <tr class="text-xs text-lcars-tan">
+                <th class="p-1"></th>
+                <th class="p-1 font-normal">x1</th>
+                <th class="p-1 font-normal">x2 O-U</th>
+                <th class="p-1 font-normal">x2 U-O</th>
+                <th class="p-1 font-normal">x3 Wurf 1</th>
+                <th class="p-1 font-normal player-divider">x1</th>
+                <th class="p-1 font-normal">x2 O-U</th>
+                <th class="p-1 font-normal">x2 U-O</th>
+                <th class="p-1 font-normal">x3 Wurf 1</th>
+            </tr>`;
+        scoreboardBody.innerHTML = '';
+        const dividerAfterRows = ['sixes', 'upperGrandTotal', 'chance'];
+        CATEGORIES.forEach(cat => {
+            const row = document.createElement('tr');
+            if (cat.isTotal) row.classList.add('total-row');
+            if (dividerAfterRows.includes(cat.id)) {
+                row.classList.add('section-divider');
+            }
+
+            row.innerHTML += `<td class="category-name">${cat.name}</td>`;
+            ['player', 'computer'].forEach(player => {
+                for (let i = 1; i <= 4; i++) {
+                    let cellClasses = "score-cell border-l";
+                    if (player === 'computer' && i === 1) {
+                        cellClasses += " player-divider";
+                    }
+                    row.innerHTML += `<td id="${player}-${cat.id}-col${i}" class="${cellClasses}" data-player="${player}" data-category="${cat.id}" data-column="col${i}"></td>`;
+                }
+            });
+            scoreboardBody.appendChild(row);
+        });
+    }
+
+    function render() {
+        diceElements.forEach((die, index) => {
+            die.innerHTML = createDieFace(state.dice[index], index);
+            die.classList.toggle('kept', state.kept[index]);
+            die.classList.toggle('rolling', state.gamePhase === 'rolling' && !state.kept[index]);
+        });
+        document.getElementById('player-header-p1').classList.toggle('active-player', state.currentPlayer === 'player');
+        document.getElementById('player-header-p2').classList.toggle('active-player', state.currentPlayer === 'computer');
+        rollsLeftIcons.innerHTML = Array(state.rollsLeft).fill(dieIconSVG).join('');
+        rollButton.disabled = state.currentPlayer !== 'player' || state.rollsLeft === 0 || state.gamePhase === 'rolling';
+        undoButton.style.display = state.lastPlayerState && !state.undoUsedThisTurn ? 'flex' : 'none';
+        updateAllScoresUI();
+        highlightAvailableCells();
+    }
+    
+    function updateAllScoresUI() {
+        ['player', 'computer'].forEach(player => {
+            for (let i = 1; i <= 4; i++) {
+                const col = `col${i}`;
+                let upperTotal = 0;
+                let lowerTotal = 0;
+
+                TOP_DOWN_ORDER.forEach((catId, index) => {
+                    const score = state.scores[player][col][catId];
+                    const cell = document.getElementById(`${player}-${catId}-${col}`);
+                    if (cell) {
+                        cell.classList.remove('filled', 'struck', 'available', 'strikeable', 'potential-score', 'last-ai-move');
+                        cell.innerHTML = ''; 
+
+                        if (score !== null) {
+                            if (score === -1) {
+                                cell.innerHTML = '✗'; // Verwende ein X-Symbol statt "X"
+                                cell.classList.add('filled', 'struck');
+                            } else {
+                                cell.textContent = score;
+                                cell.classList.add('filled');
+                            }
+                        }
+                    }
+                    // Nur positive Scores zur Summe hinzufügen (gestrichene Felder nicht)
+                    if (score > 0) {
+                        if (index < 6) { upperTotal += score; } 
+                        else { lowerTotal += score; }
+                    }
+                });
+
+                const bonus = upperTotal >= 63 ? 35 : 0;
+                const upperGrandTotal = upperTotal + bonus;
+                
+                document.getElementById(`${player}-upperTotal-${col}`).textContent = upperTotal;
+                document.getElementById(`${player}-bonus-${col}`).textContent = bonus;
+                document.getElementById(`${player}-upperGrandTotal-${col}`).textContent = upperGrandTotal;
+                document.getElementById(`${player}-lowerTotal-${col}`).textContent = lowerTotal;
+                document.getElementById(`${player}-grandTotal-${col}`).textContent = upperGrandTotal + lowerTotal;
+            }
+        });
+        if (state.lastAiMove) {
+            const lastCell = document.getElementById(`computer-${state.lastAiMove.category}-${state.lastAiMove.column}`);
+            if (lastCell) lastCell.classList.add('last-ai-move');
+        }
+    }
+
+    function getFinalScoresHTML() {
+        let playerFinalTotal = 0;
+        let computerFinalTotal = 0;
+        let playerTotals = [];
+        let computerTotals = [];
+
+        const calculateColumnGrandTotal = (player, col) => {
+            let upperTotal = 0;
+            let lowerTotal = 0;
+            TOP_DOWN_ORDER.forEach((catId, index) => {
+                const score = state.scores[player][col][catId];
+                if (score > 0) {
+                    if (index < 6) { upperTotal += score; } 
+                    else { lowerTotal += score; }
+                }
+            });
+            const bonus = upperTotal >= 63 ? 35 : 0;
+            return upperTotal + bonus + lowerTotal;
+        };
+
+        for (let i = 1; i <= 4; i++) {
+            const col = `col${i}`;
+            const multiplier = COLUMN_MULTIPLIERS[col];
+            const playerColTotal = calculateColumnGrandTotal('player', col);
+            playerTotals.push(playerColTotal * multiplier);
+            playerFinalTotal += playerColTotal * multiplier;
+            const computerColTotal = calculateColumnGrandTotal('computer', col);
+            computerTotals.push(computerColTotal * multiplier);
+            computerFinalTotal += computerColTotal * multiplier;
+        }
+
+        return `
+            <table class="w-full text-center">
+                <thead>
+                    <tr>
+                        <th></th>
+                        <th class="p-2">${state.playerName.toUpperCase()}</th>
+                        <th class="p-2">${state.computerName.toUpperCase()}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td class="text-left p-2">Spalte 1 (x1)</td><td>${playerTotals[0]}</td><td>${computerTotals[0]}</td></tr>
+                    <tr><td class="text-left p-2">Spalte 2 (x2)</td><td>${playerTotals[1]}</td><td>${computerTotals[1]}</td></tr>
+                    <tr><td class="text-left p-2">Spalte 3 (x2)</td><td>${playerTotals[2]}</td><td>${computerTotals[2]}</td></tr>
+                    <tr><td class="text-left p-2">Spalte 4 (x3)</td><td>${playerTotals[3]}</td><td>${computerTotals[3]}</td></tr>
+                    <tr class="text-lcars-orange text-2xl section-divider"><td class="text-left p-2">GESAMT</td><td>${playerFinalTotal}</td><td>${computerFinalTotal}</td></tr>
+                </tbody>
+            </table>
+        `;
+    }
+
+    function updateScoreModal() {
+        scoreModalContent.innerHTML = getFinalScoresHTML();
+    }
+    
+    function highlightAvailableCells() {
+        if (state.currentPlayer !== 'player' || state.gamePhase === 'beforeRoll' || state.gamePhase === 'rolling') return;
+
+        const isFinalScoring = state.gamePhase === 'scoring';
+
+        const processColumn = (colNum, diceToUse, allowScoring) => {
+            if (!diceToUse || diceToUse.length !== 5) return;
+
+            const col = `col${colNum}`;
+            const order = (colNum === 3) ? [...TOP_DOWN_ORDER].reverse() : TOP_DOWN_ORDER;
+
+            for (const catId of order) {
+                const cell = document.getElementById(`player-${catId}-${col}`);
+                if (state.scores.player[col][catId] !== null) continue;
+
+                let isSequentiallyAvailable = (colNum === 1 || colNum === 4) ||
+                    (colNum === 2 && (TOP_DOWN_ORDER.indexOf(catId) === 0 || state.scores.player[col][TOP_DOWN_ORDER[TOP_DOWN_ORDER.indexOf(catId) - 1]] !== null)) ||
+                    (colNum === 3 && (order.indexOf(catId) === 0 || state.scores.player[col][order[order.indexOf(catId) - 1]] !== null));
+
+                if (isSequentiallyAvailable) {
+                    const score = calculateScore(catId, diceToUse);
+                    if (allowScoring) {
+                         if (isFinalScoring) {
+                            if (score > 0) {
+                                cell.innerHTML = score;
+                                cell.classList.add('available');
+                            } else {
+                                cell.innerHTML = '✗'; // Verwende das gleiche Symbol
+                                cell.classList.add('available', 'strikeable');
+                            }
+                        } else { // Preview mode
+                            if (score > 0) {
+                                cell.textContent = score;
+                                cell.classList.add('available', 'potential-score');
+                            }
+                        }
+                    } else if (isFinalScoring) { // Only allow striking
+                        cell.innerHTML = '✗'; // Verwende das gleiche Symbol
+                        cell.classList.add('available', 'strikeable');
+                    }
+                }
+                if ((colNum === 2 || colNum === 3) && isSequentiallyAvailable) break; 
+            }
+        };
+
+        [1, 2, 3].forEach(colNum => processColumn(colNum, state.dice, true));
+        processColumn(4, state.firstRollDice, !state.hasRolledMoreThanOnce);
+    }
+
+    // --- GAME LOGIC ---
+    function startTurn() {
+        if (state.turn > TOP_DOWN_ORDER.length * 4) {
+            gameOver();
+            return;
+        }
+
+        if (state.lastAiMove) {
+            const lastCell = document.getElementById(`computer-${state.lastAiMove.category}-${state.lastAiMove.column}`);
+            if (lastCell) lastCell.classList.remove('last-ai-move');
+            state.lastAiMove = null;
+        }
+        state.rollsLeft = 3;
+        state.kept = [false, false, false, false, false];
+        state.dice = [0,0,0,0,0];
+        state.firstRollDice = [];
+        state.hasRolledMoreThanOnce = false;
+        state.gamePhase = 'beforeRoll';
+        state.undoUsedThisTurn = false;
+        if (state.currentPlayer === 'computer') computerTurn();
+        else render();
+    }
+    async function animateAndRollDice(diceToRollCount) {
+        const rollDuration = 1200;
+        if (state.settings.sound && diceToRollCount > 1) {Tone.Transport.start();shakeLoop.start(0);} 
+        else if (state.settings.sound && diceToRollCount === 1) {singleHit.triggerAttackRelease("C2", "8n");}
+        state.gamePhase = 'rolling';
+        
+        diceElements.forEach((die, index) => {
+            if (!state.kept[index]) {
+                die.style.animationDelay = `${Math.random() * 0.2}s`;
+            }
+        });
+        render();
+        
+        await new Promise(resolve => setTimeout(resolve, rollDuration));
+        
+        if (state.settings.sound && diceToRollCount > 1) {shakeLoop.stop();Tone.Transport.stop();}
+        
+        diceElements.forEach((die, index) => {
+            if (!state.kept[index]) {
+                state.dice[index] = Math.floor(Math.random() * 6) + 1;
+            }
+            die.style.animationDelay = '';
+        });
+    }
+    
+    async function rollDice() {
+        if (state.rollsLeft <= 0 || state.currentPlayer !== 'player' || state.gamePhase === 'rolling') return;
+        const diceToRollCount = state.kept.filter(k => !k).length;
+        if (diceToRollCount === 0 && state.rollsLeft > 0) {
+            state.rollsLeft = 0;
+            state.gamePhase = 'scoring';
+            render();
+            return;
+        }
+        if (state.rollsLeft < 3) {
+            state.hasRolledMoreThanOnce = true;
+        }
+        state.rollsLeft--;
+        await animateAndRollDice(diceToRollCount);
+
+        // --- LOGGING: Spieler-Wurf ---
+        if (state.settings.logGame) {
+            state.gameLog.push({
+                type: 'roll',
+                player: 'player',
+                dice: state.dice.slice(),
+                kept: state.kept.slice(),
+                turn: state.turn,
+                rollsLeft: state.rollsLeft,
+                timestamp: Date.now()
+            });
+        }
+
+        if (state.rollsLeft === 2) {
+            state.firstRollDice = [...state.dice];
+        }
+        state.gamePhase = state.rollsLeft === 0 ? 'scoring' : 'afterRoll';
+        render();
+        if (state.settings.screenshots) {
+            await takeScreenshot(`triffel_zug_${state.turn}_wurf_${3 - state.rollsLeft}.png`);
+        }
+    }
+
+    async function selectScore(category, column) {
+        state.lastPlayerState = JSON.parse(JSON.stringify(state));
+
+        const cell = document.getElementById(`player-${category}-${column}`);
+        const isStrike = cell.classList.contains('strikeable');
+        const diceToUse = (column === 'col4' && !state.hasRolledMoreThanOnce) ? state.firstRollDice : state.dice;
+        const score = isStrike ? -1 : calculateScore(category, diceToUse);
+        
+        if (score === 0 && !isStrike) return;
+
+        state.scores.player[column][category] = score;
+        if (category === 'kniffel' && score === 50) {
+            triggerConfetti(cell);
+        }
+
+        // --- LOGGING: Spieler-Eintrag/Streichen ---
+        if (state.settings.logGame) {
+            state.gameLog.push({
+                type: isStrike ? 'strike' : 'entry',
+                player: 'player',
+                category,
+                column,
+                score,
+                dice: diceToUse.slice(),
+                turn: state.turn,
+                rollsLeft: state.rollsLeft,
+                timestamp: Date.now()
+            });
+        }
+
+        if (state.settings.screenshots) {
+            await takeScreenshot(`triffel_zug_${state.turn}_eintrag_${category}.png`);
+        }
+        endTurn();
+    }
+    function endTurn() {
+        if (state.currentPlayer === 'computer') {
+            state.turn++;
+        }
+        state.currentPlayer = state.currentPlayer === 'player' ? 'computer' : 'player';
+        startTurn();
+    }
+    async function gameOver() {
+        state.gamePhase = 'gameOver';
+        missionAnalysisModal.classList.remove('hidden');
+        const lines = ["MISSIONSDATEN WERDEN ANALYSIERT...", "BERECHNE EFFIZIENZ-MATRIX...", "WAHRSCHEINLICHKEITS-PROTOKOLLE WERDEN ABGESCHLOSSEN...", "FINALE AUSWERTUNG VERFÜGBAR."];
+        missionAnalysisTextContainer.innerHTML = '';
+        for (const line of lines) {
+            const p = document.createElement('p');
+            p.className = 'boarding-text';
+            p.textContent = line;
+            missionAnalysisTextContainer.appendChild(p);
+            if (state.settings.sound) computerVoice.triggerAttackRelease("C2", "8n");
+            await new Promise(r => setTimeout(r, 100));
+            p.style.opacity = 1;
+            await new Promise(r => setTimeout(r, 1000));
+        }
+
+        await new Promise(r => setTimeout(r, 500));
+        missionAnalysisModal.classList.add('hidden');
+
+        finalScoresTable.innerHTML = getFinalScoresHTML();
+        let playerScore = 0;
+        let computerScore = 0;
+        for(let i=1; i<=4; i++){
+            playerScore += (parseInt(document.getElementById(`player-grandTotal-col${i}`).textContent) || 0) * COLUMN_MULTIPLIERS[`col${i}`];
+            computerScore += (parseInt(document.getElementById(`computer-grandTotal-col${i}`).textContent) || 0) * COLUMN_MULTIPLIERS[`col${i}`];
+        }
+
+        if (playerScore > computerScore) {
+            winnerInfo.textContent = `${state.playerName.toUpperCase()} HAT GEWONNEN!`;
+        } else if (computerScore > playerScore) {
+            winnerInfo.textContent = `${state.computerName.toUpperCase()} HAT GEWONNEN!`;
+        } else {
+            winnerInfo.textContent = "UNENTSCHIEDEN!";
+        }
+        gameOverModal.classList.remove('hidden');
+
+        // Button-Row für Protokoll-Download (CSV) und "Neue Mission"
+        const buttonRow = document.createElement('div');
+        buttonRow.className = 'flex flex-row justify-between items-center gap-4 mt-6';
+
+        let logDownload = document.getElementById('log-download-link');
+        if (logDownload) logDownload.remove();
+
+        if (state.settings.logGame && state.gameLog && state.gameLog.length > 0) {
+            const csvHeader = Object.keys(state.gameLog[0]).join(';');
+            const csvRows = state.gameLog.map(entry =>
+                Object.values(entry).map(v =>
+                    typeof v === 'string' && v.includes(';') ? `"${v.replace(/"/g, '""')}"` : v
+                ).join(';')
+            );
+            const csvContent = [csvHeader, ...csvRows].join('\r\n');
+            const blob = new Blob([csvContent], { type: "text/csv" });
+            const url = URL.createObjectURL(blob);
+
+            logDownload = document.createElement('a');
+            logDownload.id = 'log-download-link';
+            logDownload.className = 'lcars-button';
+            logDownload.textContent = 'Download Protokoll';
+            logDownload.href = url;
+            logDownload.download = `triffel_log_${Date.now()}.csv`;
+            buttonRow.appendChild(logDownload);
+        }
+
+        newGameButton.classList.add('ml-auto');
+        buttonRow.appendChild(newGameButton);
+
+        const modalContent = gameOverModal.querySelector('.modal-content');
+        const oldButtonRow = modalContent.querySelector('.flex.flex-row');
+        if (oldButtonRow) oldButtonRow.remove();
+        modalContent.appendChild(buttonRow);
+    }
+    function calculateScore(category, dice) {
+        const counts = Array(6).fill(0);
+        let sum = 0;
+        dice.forEach(d => { counts[d - 1]++; sum += d; });
+        switch (category) {
+            case 'ones': return counts[0] * 1;
+            case 'twos': return counts[1] * 2;
+            case 'threes': return counts[2] * 3;
+            case 'fours': return counts[3] * 4;
+            case 'fives': return counts[4] * 5;
+            case 'sixes': return counts[5] * 6;
+            case 'threeOfAKind': return counts.some(c => c >= 3) ? sum : 0;
+            case 'fourOfAKind': return counts.some(c => c >= 4) ? sum : 0;
+            case 'Full House': return counts.includes(3) && counts.includes(2) ? 25 : 0;
+            case 'kniffel': return counts.some(c => c >= 5) ? 50 : 0;
+            case 'chance': return sum;
+            case 'smallStraight': return /1234|2345|3456/.test([...new Set(dice)].sort().join('')) ? 30 : 0;
+            case 'largeStraight': return /12345|23456/.test([...new Set(dice)].sort().join('')) ? 40 : 0;
+            default: return 0;
+        }
+    }
+    function triggerConfetti(element) {if(!element) return; const rect = element.getBoundingClientRect();const colors = ['#FF9900', '#6699FF', '#CC99FF', '#FFCC99'];for (let i = 0; i < 50; i++) {const confetti = document.createElement('div');confetti.className = 'confetti';document.body.appendChild(confetti);confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];confetti.style.left = rect.left + rect.width / 2 + 'px';confetti.style.top = rect.top + rect.height / 2 + 'px';const angle = Math.random() * Math.PI * 2;const velocity = Math.random() * 50 + 50;const x = Math.cos(angle) * velocity;const y = Math.sin(angle) * velocity - 50;confetti.style.transition = 'transform 1s ease-out, opacity 1s ease-out';confetti.style.opacity = 1;setTimeout(() => {confetti.style.transform = `translate(${x}px, ${y + 100}px) rotate(360deg)`;confetti.style.opacity = 0;}, 10);setTimeout(() => { confetti.remove(); }, 1010);}}
+    
+    // --- NEW AI LOGIC: EXACT 2-STEP BELLMAN EXPECTED-VALUE SOLVER ---
+
+    const KNIFFEL_AI_TABLES = (() => {
+        const CATS = [
+            'ones', 'twos', 'threes', 'fours', 'fives', 'sixes',
+            'threeOfAKind', 'fourOfAKind', 'Full House', 'smallStraight',
+            'largeStraight', 'kniffel', 'chance'
+        ];
+        const FACT = [1, 1, 2, 6, 24, 120];
+
+        function genMultisets(len, minVal = 1, cur = [], out = []) {
+            if (cur.length === len) {
+                out.push(cur.slice());
+                return out;
+            }
+            for (let v = minVal; v <= 6; v++) {
+                cur.push(v);
+                genMultisets(len, v, cur, out);
+                cur.pop();
+            }
+            return out;
+        }
+
+        function multisetProb(arr) {
+            const n = arr.length;
+            if (n === 0) return 1;
+            const counts = [0, 0, 0, 0, 0, 0, 0];
+            for (let i = 0; i < n; i++) counts[arr[i]]++;
+            let denom = 1;
+            for (let v = 1; v <= 6; v++) denom *= FACT[counts[v]];
+            return (FACT[n] / denom) / Math.pow(6, n);
+        }
+
+        function calcRawScore(dice, catIdx) {
+            const counts = [0, 0, 0, 0, 0, 0];
+            let sum = 0;
+            for (let i = 0; i < 5; i++) {
+                counts[dice[i] - 1]++;
+                sum += dice[i];
+            }
+            if (catIdx < 6) return counts[catIdx] * (catIdx + 1);
+            switch (catIdx) {
+                case 6: return counts.some(c => c >= 3) ? sum : 0; // threeOfAKind
+                case 7: return counts.some(c => c >= 4) ? sum : 0; // fourOfAKind
+                case 8: return (counts.includes(3) && counts.includes(2)) ? 25 : 0; // Full House
+                case 9: { // smallStraight
+                    let mask = 0;
+                    for (let i = 0; i < 5; i++) mask |= (1 << (dice[i] - 1));
+                    return ((mask & 0b001111) === 0b001111 || (mask & 0b011110) === 0b011110 || (mask & 0b111100) === 0b111100) ? 30 : 0;
+                }
+                case 10: { // largeStraight
+                    let mask = 0;
+                    for (let i = 0; i < 5; i++) mask |= (1 << (dice[i] - 1));
+                    return (mask === 0b011111 || mask === 0b111110) ? 40 : 0;
+                }
+                case 11: return counts.includes(5) ? 50 : 0; // kniffel
+                case 12: return sum; // chance
+                default: return 0;
+            }
+        }
+
+        const hands = genMultisets(5);
+        const handKeyToIdx = new Map();
+        const handScores = new Array(hands.length);
+        for (let h = 0; h < hands.length; h++) {
+            handKeyToIdx.set(hands[h].join(''), h);
+            const sc = new Int8Array(13);
+            for (let c = 0; c < 13; c++) sc[c] = calcRawScore(hands[h], c);
+            handScores[h] = sc;
+        }
+
+        // Alle 462 möglichen Halte-Multimengen (Größe 0..5)
+        const kepts = [];
+        const keptKeyToIdx = new Map();
+        for (let k = 0; k <= 5; k++) {
+            for (const m of genMultisets(k)) {
+                keptKeyToIdx.set(m.join(''), kepts.length);
+                kepts.push(m);
+            }
+        }
+
+        // Roll-Ergebnisse für 0..5 neu geworfene Würfel mit exakter Wahrscheinlichkeit
+        const rollsByCount = [];
+        for (let r = 0; r <= 5; r++) {
+            rollsByCount.push(genMultisets(r).map(m => ({ dice: m, prob: multisetProb(m) })));
+        }
+
+        // Übergangstabelle: für jeden der 462 Halte-Zustände -> [handIdx, prob]
+        const transitions = new Array(kepts.length);
+        for (let ki = 0; ki < kepts.length; ki++) {
+            const held = kepts[ki];
+            const r = 5 - held.length;
+            const rollList = rollsByCount[r];
+            const trans = new Array(rollList.length);
+            for (let ri = 0; ri < rollList.length; ri++) {
+                const combined = held.concat(rollList[ri].dice).sort((a, b) => a - b);
+                trans[ri] = [handKeyToIdx.get(combined.join('')), rollList[ri].prob];
+            }
+            transitions[ki] = trans;
+        }
+
+        // Eindeutige Halte-Optionen pro 5-Würfel-Hand (ohne alle 5 zu behalten -> das wäre Eintragen)
+        const handKepts = new Array(hands.length);
+        for (let h = 0; h < hands.length; h++) {
+            const hand = hands[h];
+            const seen = new Set();
+            const list = [];
+            for (let mask = 0; mask < 31; mask++) { // 0..30 (31 = alle 5 behalten -> kein Reroll)
+                const sub = [];
+                for (let b = 0; b < 5; b++) {
+                    if (mask & (1 << b)) sub.push(hand[b]);
+                }
+                const key = sub.join('');
+                if (!seen.has(key)) {
+                    seen.add(key);
+                    list.push(keptKeyToIdx.get(key));
+                }
+            }
+            handKepts[h] = list;
+        }
+
+        return { CATS, hands, handKeyToIdx, handScores, kepts, keptKeyToIdx, transitions, handKepts };
+    })();
+
+    class KniffelAI {
+        constructor(scorecard = {}) {
+            this.scorecard = scorecard;
+            this.SCORE_CATEGORIES = KNIFFEL_AI_TABLES.CATS;
+            this.COLUMNS = ['col1', 'col2', 'col3', 'col4'];
+            this.MULTIPLIERS = { col1: 1, col2: 2, col3: 2, col4: 3 };
+            this.BONUS_THRESHOLD = 63;
+
+            // Realistische Basis-Erwartungswerte pro Kategorie je Spaltentyp (für Opportunitätskosten)
+            this.EXPECTED_BASE = {
+                free: [2.4, 5.2, 8.2, 11.2, 14.2, 17.4, 20, 21, 22, 27, 33, 20, 23],
+                seq:  [2.1, 4.5, 7.2, 10.2, 13.0, 16.0, 17, 14, 17, 21, 20,  7, 21],
+                col4: [1.6, 3.2, 4.8,  6.5,  8.5, 11.0, 15, 11, 14, 19, 16,  4, 22]
+            };
+        }
+
+        _isFieldAvailable(category, column) {
+            const colData = this.scorecard[column];
+            if (colData && colData[category] !== undefined && colData[category] !== null) {
+                return false;
+            }
+            if (column === 'col1' || column === 'col4') return true;
+
+            const idx = this.SCORE_CATEGORIES.indexOf(category);
+            if (column === 'col2') {
+                for (let i = 0; i < idx; i++) {
+                    const prev = this.SCORE_CATEGORIES[i];
+                    if (!colData || colData[prev] === null || colData[prev] === undefined) return false;
+                }
+                return true;
+            }
+            if (column === 'col3') {
+                for (let i = idx + 1; i < this.SCORE_CATEGORIES.length; i++) {
+                    const next = this.SCORE_CATEGORIES[i];
+                    if (!colData || colData[next] === null || colData[next] === undefined) return false;
+                }
+                return true;
+            }
+            return false;
+        }
+
+        _getColumnContext(column) {
+            const colData = this.scorecard[column] || {};
+            let upperTotal = 0;
+            let upperFilled = 0;
+            let maxRemainingUpper = 0;
+            let filledCount = 0;
+
+            for (let i = 0; i < 13; i++) {
+                const cat = this.SCORE_CATEGORIES[i];
+                const val = colData[cat];
+                if (val !== null && val !== undefined) {
+                    filledCount++;
+                    if (i < 6) {
+                        upperFilled++;
+                        if (val > 0) upperTotal += val;
+                    }
+                } else if (i < 6) {
+                    maxRemainingUpper += 5 * (i + 1);
+                }
+            }
+
+            return {
+                upperTotal,
+                upperFilled,
+                maxRemainingUpper,
+                filledCount,
+                remainingInCol: 13 - filledCount,
+                bonusAlreadySecured: upperTotal >= this.BONUS_THRESHOLD,
+                bonusStillPossible: (upperTotal + maxRemainingUpper) >= this.BONUS_THRESHOLD
+            };
+        }
+
+        _getAvailableMoves(rollNumber, allowStrike) {
+            const moves = [];
+            let totalRemaining = 0;
+            const colContexts = {};
+
+            for (const col of this.COLUMNS) {
+                const ctx = this._getColumnContext(col);
+                colContexts[col] = ctx;
+                totalRemaining += ctx.remainingInCol;
+            }
+
+            for (const col of this.COLUMNS) {
+                const mult = this.MULTIPLIERS[col];
+                const ctx = colContexts[col];
+                const expTable = col === 'col1' ? this.EXPECTED_BASE.free : (col === 'col4' ? this.EXPECTED_BASE.col4 : this.EXPECTED_BASE.seq);
+                const canScoreCol = (col !== 'col4') || (rollNumber === 1);
+
+                // Fortschrittsdruck für sequentielle Spalten, damit Blocker (z.B. Kniffel in col3) nicht die ganze Spalte lahmlegen
+                let seqUrgency = 0;
+                if (col === 'col2' || col === 'col3') {
+                    const ratio = totalRemaining > 0 ? ctx.remainingInCol / totalRemaining : 0;
+                    if (ratio > 0.28) seqUrgency = (ratio - 0.25) * 24;
+                }
+
+                for (let c = 0; c < 13; c++) {
+                    const cat = this.SCORE_CATEGORIES[c];
+                    if (!this._isFieldAvailable(cat, col)) continue;
+                    if (!canScoreCol && !allowStrike) continue;
+
+                    moves.push({
+                        catIdx: c,
+                        category: cat,
+                        column: col,
+                        mult,
+                        ctx,
+                        expected: expTable[c],
+                        canScore: canScoreCol,
+                        seqUrgency
+                    });
+                }
+            }
+            return moves;
+        }
+
+        _evaluateMoveForHand(handIdx, move, allowStrike) {
+            const rawPts = move.canScore ? KNIFFEL_AI_TABLES.handScores[handIdx][move.catIdx] : 0;
+            const isStrike = rawPts === 0;
+            if (isStrike && !allowStrike) return -Infinity;
+
+            const { catIdx, mult, ctx, expected, seqUrgency } = move;
+
+            // Bonus-Einfluss für obere Kategorien
+            let bonusDelta = 0;
+            if (catIdx < 6 && !ctx.bonusAlreadySecured && ctx.bonusStillPossible) {
+                const dieVal = catIdx + 1;
+                const newUpper = ctx.upperTotal + rawPts;
+                const otherMax = ctx.maxRemainingUpper - 5 * dieVal;
+
+                if (newUpper >= this.BONUS_THRESHOLD) {
+                    // Bonus direkt gesichert!
+                    bonusDelta = 35 * mult;
+                } else if (newUpper + otherMax < this.BONUS_THRESHOLD) {
+                    // Bonus wird durch diesen Eintrag unerreichbar
+                    bonusDelta = -18 * mult;
+                } else {
+                    // Fortschritt relativ zum 3er-Solltempo
+                    const par = 3 * dieVal;
+                    const diffFromPar = rawPts - par;
+                    const weight = move.column === 'col4' ? 0.65 : 1.35;
+                    bonusDelta = diffFromPar * weight * mult;
+                }
+            }
+
+            // Wert = Surplus gegenüber dem erwarteten Potenzial dieses Feldes
+            let value = (rawPts - expected) * mult + bonusDelta;
+
+            // Sequentieller Fortschrittsbonus (auch leichter Entblockungs-Anreiz bei starkem Rückstand)
+            if (seqUrgency > 0) {
+                value += isStrike ? seqUrgency * 0.65 : seqUrgency;
+            }
+
+            // Kleine Strafe fürs Streichen, damit bei Gleichstand Punkte bevorzugt werden
+            if (isStrike) {
+                value -= 2.0;
+            }
+
+            return value;
+        }
+
+        _bestMoveForHand(handIdx, moves, allowStrike) {
+            let bestVal = -Infinity;
+            let bestMove = null;
+            let bestIsStrike = false;
+
+            for (let i = 0; i < moves.length; i++) {
+                const m = moves[i];
+                const val = this._evaluateMoveForHand(handIdx, m, allowStrike);
+                if (val > bestVal) {
+                    bestVal = val;
+                    bestMove = m;
+                    bestIsStrike = (!m.canScore) || (KNIFFEL_AI_TABLES.handScores[handIdx][m.catIdx] === 0);
+                }
+            }
+            return { value: bestVal, move: bestMove, isStrike: bestIsStrike };
+        }
+
+        _keptMultisetToMask(dice, keptMultiset) {
+            const remaining = keptMultiset.slice();
+            return dice.map(d => {
+                const idx = remaining.indexOf(d);
+                if (idx !== -1) {
+                    remaining.splice(idx, 1);
+                    return true;
+                }
+                return false;
+            });
+        }
+
+        getBestAction(dice, rollNumber) {
+            const sortedKey = [...dice].sort((a, b) => a - b).join('');
+            const handIdx = KNIFFEL_AI_TABLES.handKeyToIdx.get(sortedKey);
+            if (handIdx === undefined) {
+                return { score: -Infinity, action: 'Keine Aktion möglich', details: null };
+            }
+
+            // Finale Entscheidung nach Wurf 3: Eintragen (col1-col3) oder Streichen (col1-col4)
+            if (rollNumber >= 3) {
+                const moves3 = this._getAvailableMoves(3, true);
+                const best3 = this._bestMoveForHand(handIdx, moves3, true);
+                if (!best3.move) {
+                    return { score: -Infinity, action: 'Keine Aktion möglich', details: null };
+                }
+                return {
+                    score: best3.value,
+                    action: best3.isStrike ? 'Streichen' : 'Eintragen',
+                    details: { category: best3.move.category, column: best3.move.column }
+                };
+            }
+
+            // 1) Berechne V3[0..251]: Optimaler Endwert jeder möglichen Hand nach Wurf 3
+            const moves3 = this._getAvailableMoves(3, true);
+            const V3 = new Float64Array(252);
+            for (let h = 0; h < 252; h++) {
+                V3[h] = this._bestMoveForHand(h, moves3, true).value;
+            }
+
+            // 2) Berechne Q2[0..461]: Erwartungswert jedes Halte-Zustands beim Übergang Wurf 2 -> Wurf 3
+            const transitions = KNIFFEL_AI_TABLES.transitions;
+            const Q2 = new Float64Array(transitions.length);
+            for (let ki = 0; ki < transitions.length; ki++) {
+                const trans = transitions[ki];
+                let ev = 0;
+                for (let t = 0; t < trans.length; t++) {
+                    ev += trans[t][1] * V3[trans[t][0]];
+                }
+                Q2[ki] = ev;
+            }
+
+            if (rollNumber === 2) {
+                // Vergleiche sofortiges Eintragen nach Wurf 2 mit bestem Weiterwürfeln zu Wurf 3
+                const moves2 = this._getAvailableMoves(2, false);
+                const bestNow = this._bestMoveForHand(handIdx, moves2, false);
+
+                let bestRerollEV = -Infinity;
+                let bestKeptIdx = -1;
+                const keptOptions = KNIFFEL_AI_TABLES.handKepts[handIdx];
+                for (let i = 0; i < keptOptions.length; i++) {
+                    const ki = keptOptions[i];
+                    if (Q2[ki] > bestRerollEV) {
+                        bestRerollEV = Q2[ki];
+                        bestKeptIdx = ki;
+                    }
+                }
+
+                // Kleiner Hysteresepuffer (0.25), um unnötige Minigewinn-Rerolls bei Gleichstand zu vermeiden
+                if (bestNow.move && bestNow.value >= bestRerollEV - 0.25) {
+                    return {
+                        score: bestNow.value,
+                        action: 'Eintragen',
+                        details: { category: bestNow.move.category, column: bestNow.move.column }
+                    };
+                }
+                return {
+                    score: bestRerollEV,
+                    action: 'Weiterwürfeln',
+                    details: this._keptMultisetToMask(dice, KNIFFEL_AI_TABLES.kepts[bestKeptIdx])
+                };
+            }
+
+            // 3) Wurf 1: Berechne V2[0..251] = max(sofort nach Wurf 2 eintragen, bestes Weiterwürfeln zu Wurf 3)
+            const moves2 = this._getAvailableMoves(2, false);
+            const handKepts = KNIFFEL_AI_TABLES.handKepts;
+            const V2 = new Float64Array(252);
+            for (let h = 0; h < 252; h++) {
+                let bestVal = this._bestMoveForHand(h, moves2, false).value;
+                const opts = handKepts[h];
+                for (let i = 0; i < opts.length; i++) {
+                    const ev = Q2[opts[i]];
+                    if (ev > bestVal) bestVal = ev;
+                }
+                V2[h] = bestVal;
+            }
+
+            // Vergleiche sofortiges Eintragen nach Wurf 1 (inkl. col4!) mit bestem Weiterwürfeln zu Wurf 2
+            const moves1 = this._getAvailableMoves(1, false);
+            const bestNow1 = this._bestMoveForHand(handIdx, moves1, false);
+
+            let bestRerollEV1 = -Infinity;
+            let bestKeptIdx1 = -1;
+            const keptOptions1 = handKepts[handIdx];
+            for (let i = 0; i < keptOptions1.length; i++) {
+                const ki = keptOptions1[i];
+                const trans = transitions[ki];
+                let ev = 0;
+                for (let t = 0; t < trans.length; t++) {
+                    ev += trans[t][1] * V2[trans[t][0]];
+                }
+                if (ev > bestRerollEV1) {
+                    bestRerollEV1 = ev;
+                    bestKeptIdx1 = ki;
+                }
+            }
+
+            if (bestNow1.move && bestNow1.value >= bestRerollEV1 - 0.25) {
+                return {
+                    score: bestNow1.value,
+                    action: 'Eintragen',
+                    details: { category: bestNow1.move.category, column: bestNow1.move.column }
+                };
+            }
+            return {
+                score: bestRerollEV1,
+                action: 'Weiterwürfeln',
+                details: this._keptMultisetToMask(dice, KNIFFEL_AI_TABLES.kepts[bestKeptIdx1])
+            };
+        }
+    }
+
+    async function executeComputerMoveNew(move, turnId = null) {
+        // Überprüfe ob dieser Zug noch aktuell ist
+        if (turnId !== null && turnId !== state.turnId - 1) return;
+        
+        if (state.settings.sound) {
+            computerChatterSeq.stop();
+            Tone.Transport.stop();
+            confirmBeep.triggerAttackRelease("A3", "16n");
+        }
+        
+        const score = move.type === 'STREICHEN' ? -1 : calculateScore(move.category, state.dice);
+        state.scores.computer[move.column][move.category] = score;
+        state.lastAiMove = { category: move.category, column: move.column };
+
+        // --- LOGGING: KI-Eintrag/Streichen ---
+        if (state.settings.logGame) {
+            state.gameLog.push({
+                type: move.type === 'STREICHEN' ? 'strike' : 'entry',
+                player: 'computer',
+                category: move.category,
+                column: move.column,
+                score,
+                dice: state.dice.slice(),
+                turn: state.turn,
+                rollsLeft: state.rollsLeft,
+                timestamp: Date.now()
+            });
+        }
+
+        const chosenCell = document.getElementById(`computer-${move.category}-${move.column}`);
+        if (chosenCell) {
+            chosenCell.style.transition = 'background-color 0.2s';
+            chosenCell.style.backgroundColor = 'var(--lcars-orange)';
+            await new Promise(res => setTimeout(res, Math.min(state.settings.aiDelayLong, 1500)));
+            chosenCell.style.backgroundColor = '';
+        }
+        endTurn();
+    }
+
+    // --- UTILITY FUNCTIONS ---
+    async function takeScreenshot(filename) {
+        try {
+            const canvas = await html2canvas(document.body, {
+                backgroundColor: '#000000',
+                width: window.innerWidth,
+                height: window.innerHeight
+            });
+            const link = document.createElement('a');
+            link.download = filename;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        } catch (error) {
+            console.error('Screenshot failed:', error);
+        }
+    }
+
+    // Add slider event listeners
+    const delayShortSlider = document.getElementById('delay-short');
+    const delayMediumSlider = document.getElementById('delay-medium');
+    const delayLongSlider = document.getElementById('delay-long');
+    const delayShortValue = document.getElementById('delay-short-value');
+    const delayMediumValue = document.getElementById('delay-medium-value');
+    const delayLongValue = document.getElementById('delay-long-value');
+
+    // Initialize slider values
+    delayShortSlider.value = globalSettings.aiDelayShort;
+    delayMediumSlider.value = globalSettings.aiDelayMedium;
+    delayLongSlider.value = globalSettings.aiDelayLong;
+    delayShortValue.textContent = (globalSettings.aiDelayShort / 1000).toFixed(1) + 's';
+    delayMediumValue.textContent = (globalSettings.aiDelayMedium / 1000).toFixed(1) + 's';
+    delayLongValue.textContent = (globalSettings.aiDelayLong / 1000).toFixed(1) + 's';
+
+    delayShortSlider.addEventListener('input', (e) => {
+        globalSettings.aiDelayShort = parseInt(e.target.value);
+        if(state && state.settings) state.settings.aiDelayShort = globalSettings.aiDelayShort;
+        delayShortValue.textContent = (globalSettings.aiDelayShort / 1000).toFixed(1) + 's';
+    });
+
+    delayMediumSlider.addEventListener('input', (e) => {
+        globalSettings.aiDelayMedium = parseInt(e.target.value);
+        if(state && state.settings) state.settings.aiDelayMedium = globalSettings.aiDelayMedium;
+        delayMediumValue.textContent = (globalSettings.aiDelayMedium / 1000).toFixed(1) + 's';
+    });
+
+    delayLongSlider.addEventListener('input', (e) => {
+        globalSettings.aiDelayLong = parseInt(e.target.value);
+        if(state && state.settings) state.settings.aiDelayLong = globalSettings.aiDelayLong;
+        delayLongValue.textContent = (globalSettings.aiDelayLong / 1000).toFixed(1) + 's';
+    });
+
+    // --- EVENT LISTENERS ---
+    startGameButton.addEventListener('click', async () => {
+        state.playerName = playerNameInput.value || 'Spieler 1';
+        try {
+            if (typeof Tone !== 'undefined') {
+                await Tone.start();
+                setupAudio();
+            }
+        } catch (err) {
+            console.warn('Audio konnte nicht initialisiert werden:', err);
+        }
+        playBoardingSequence();
+    });
+    rollButton.addEventListener('click', rollDice);
+    helpButton.addEventListener('click', () => helpModal.classList.remove('hidden'));
+    closeHelpButton.addEventListener('click', () => helpModal.classList.add('hidden'));
+    showScoreButton.addEventListener('click', () => {
+        updateScoreModal();
+        scoreModal.classList.remove('hidden');
+    });
+    closeScoreButton.addEventListener('click', () => scoreModal.classList.add('hidden'));
+    settingsButton.addEventListener('click', () => {
+        console.log('Settings button clicked'); // Debug
+        settingsModal.classList.remove('hidden');
+    });
+    settingsButtonSetup.addEventListener('click', () => {
+        console.log('Settings button setup clicked'); // Debug
+        settingsModal.classList.remove('hidden');
+    });
+    closeSettingsButton.addEventListener('click', () => settingsModal.classList.add('hidden'));
+    soundToggle.addEventListener('change', (e) => {
+        globalSettings.sound = e.target.checked;
+        if(state && state.settings) state.settings.sound = globalSettings.sound;
+        Tone.Master.mute = !globalSettings.sound;
+    });
+    screenshotToggle.addEventListener('change', (e) => {
+        globalSettings.screenshots = e.target.checked;
+        if(state && state.settings) state.settings.screenshots = globalSettings.screenshots;
+    });
+    logToggle.addEventListener('change', (e) => {
+        globalSettings.logGame = e.target.checked;
+        if(state && state.settings) state.settings.logGame = globalSettings.logGame;
+    });
+    diceElements.forEach(die => { die.addEventListener('click', () => toggleKeep(parseInt(die.dataset.index))); });
+    scoreboardBody.addEventListener('click', (e) => {
+        const cell = e.target.closest('.score-cell');
+        if (!cell || !cell.classList.contains('available')) return;
+        const { player, category, column } = cell.dataset;
+        if (player !== 'player') return;
+        selectScore(category, column);
+    });
+    newGameButton.addEventListener('click', () => {
+        gameOverModal.classList.add('hidden');
+        boardingTextContainer.innerHTML = '';
+        setupScreen.style.opacity = 1;
+        setupScreen.classList.remove('hidden');
+        gameContainer.classList.add('hidden'); // Spiel-Container verstecken
+    });
+    undoButton.addEventListener('click', () => {
+        undoModal.classList.remove('hidden');
+    });
+
+    undoYesButton.addEventListener('click', () => {
+        if (state.lastPlayerState && !state.undoUsedThisTurn) {
+            const nextTurnId = (state.turnId || 1) + 1; // Bricht evtl. laufende KI-Timeouts sauber ab
+            state = JSON.parse(JSON.stringify(state.lastPlayerState));
+            state.turnId = nextTurnId;
+            state.undoUsedThisTurn = true;
+            render();
+        }
+        undoModal.classList.add('hidden');
+    });
+
+    undoNoButton.addEventListener('click', () => {
+        undoModal.classList.add('hidden');
+    });
+
+    function toggleKeep(index) {
+        if (state.currentPlayer !== 'player' || state.rollsLeft === 0 || state.gamePhase === 'scoring') return;
+        
+        // Verhindere Selektion von ungewürfelten Würfeln
+        if (state.dice[index] === 0) return;
+        
+        // Verhindere Selektion während des Rollens
+        if (state.gamePhase === 'rolling') return;
+        
+        state.kept[index] = !state.kept[index];
+        render();
+    }
+
+    // Hilfsfunktion für regelkonformes Fallback-Streichen
+    function findAvailableFieldToStrike(kiPlayer) {
+        const ai = kiPlayer || new KniffelAI(state.scores.computer);
+        const priorities = [
+            { category: 'ones', column: 'col1' },
+            { category: 'twos', column: 'col1' },
+            { category: 'kniffel', column: 'col1' },
+            { category: 'chance', column: 'col1' }
+        ];
+
+        for (const field of priorities) {
+            if (ai._isFieldAvailable(field.category, field.column)) {
+                return field;
+            }
+        }
+
+        for (let i = 1; i <= 4; i++) {
+            const col = `col${i}`;
+            const order = (i === 3) ? [...TOP_DOWN_ORDER].reverse() : TOP_DOWN_ORDER;
+            for (const catId of order) {
+                if (ai._isFieldAvailable(catId, col)) {
+                    return { category: catId, column: col };
+                }
+            }
+        }
+
+        return null;
+    }
+
+    // --- COMPUTER TURN WITH EXACT BELLMAN AI ---
+    async function computerTurn() {
+        const turnId = state.turnId++; // Eindeutige ID für diesen Zug
+        const kiPlayer = new KniffelAI(state.scores.computer);
+
+        let rollsRemaining = 3;
+        let currentDice = [];
+
+        state.rollsLeft = rollsRemaining;
+        state.dice = [0, 0, 0, 0, 0];
+        state.kept = [false, false, false, false, false];
+        state.hasRolledMoreThanOnce = false;
+        render();
+
+        if (turnId !== state.turnId - 1) return;
+
+        // Kurze Pause vor dem ersten Wurf
+        await new Promise(res => setTimeout(res, state.settings.aiDelayShort));
+        if (turnId !== state.turnId - 1) return;
+
+        // ERSTER WURF
+        await animateAndRollDice(5);
+        if (turnId !== state.turnId - 1) return;
+
+        state.gamePhase = 'afterRoll';
+        currentDice = [...state.dice];
+        state.firstRollDice = [...state.dice];
+        rollsRemaining--; // jetzt 2 (entspricht rollNumber = 1)
+        state.rollsLeft = rollsRemaining;
+        render();
+
+        if (state.settings.logGame) {
+            state.gameLog.push({
+                type: 'roll',
+                player: 'computer',
+                dice: state.dice.slice(),
+                kept: state.kept.slice(),
+                turn: state.turn,
+                rollsLeft: state.rollsLeft,
+                timestamp: Date.now()
+            });
+        }
+
+        await new Promise(r => setTimeout(r, state.settings.aiDelayMedium));
+
+        // Schleife für Wurf 1 (rollsRemaining=2) und Wurf 2 (rollsRemaining=1)
+        while (rollsRemaining > 0) {
+            if (turnId !== state.turnId - 1) return;
+
+            kiPlayer.scorecard = state.scores.computer;
+            const rollNumber = 3 - rollsRemaining; // 1 nach 1. Wurf, 2 nach 2. Wurf
+            const decision = kiPlayer.getBestAction(currentDice, rollNumber);
+
+            if (decision.action === 'Eintragen' && decision.details) {
+                await executeComputerMoveNew({
+                    type: 'EINTRAGEN',
+                    category: decision.details.category,
+                    column: decision.details.column
+                }, turnId);
+                return;
+            } else if (decision.action === 'Streichen' && decision.details) {
+                await executeComputerMoveNew({
+                    type: 'STREICHEN',
+                    category: decision.details.category,
+                    column: decision.details.column
+                }, turnId);
+                return;
+            } else if (decision.action === 'Weiterwürfeln' && decision.details) {
+                state.kept = decision.details;
+                render();
+
+                await new Promise(r => setTimeout(r, state.settings.aiDelayShort));
+                if (turnId !== state.turnId - 1) return;
+
+                const diceToRollCount = state.kept.filter(k => !k).length;
+                if (diceToRollCount === 0) {
+                    rollsRemaining = 0;
+                    state.rollsLeft = 0;
+                    break;
+                }
+
+                rollsRemaining--;
+                state.rollsLeft = rollsRemaining;
+                state.hasRolledMoreThanOnce = true;
+
+                await animateAndRollDice(diceToRollCount);
+                if (turnId !== state.turnId - 1) return;
+
+                state.gamePhase = 'afterRoll';
+                currentDice = [...state.dice];
+                render();
+
+                if (state.settings.logGame) {
+                    state.gameLog.push({
+                        type: 'roll',
+                        player: 'computer',
+                        dice: state.dice.slice(),
+                        kept: state.kept.slice(),
+                        turn: state.turn,
+                        rollsLeft: state.rollsLeft,
+                        timestamp: Date.now()
+                    });
+                }
+
+                await new Promise(r => setTimeout(r, state.settings.aiDelayMedium));
+            } else {
+                rollsRemaining = 0;
+                break;
+            }
+        }
+
+        if (turnId !== state.turnId - 1) return;
+
+        // Nach dem 3. Wurf: Finale Entscheidung
+        kiPlayer.scorecard = state.scores.computer;
+        const finalDecision = kiPlayer.getBestAction(currentDice, 3);
+
+        if (finalDecision.action === 'Eintragen' && finalDecision.details) {
+            await executeComputerMoveNew({
+                type: 'EINTRAGEN',
+                category: finalDecision.details.category,
+                column: finalDecision.details.column
+            }, turnId);
+        } else if (finalDecision.action === 'Streichen' && finalDecision.details) {
+            await executeComputerMoveNew({
+                type: 'STREICHEN',
+                category: finalDecision.details.category,
+                column: finalDecision.details.column
+            }, turnId);
+        } else {
+            const fallbackField = findAvailableFieldToStrike(kiPlayer);
+            if (fallbackField) {
+                await executeComputerMoveNew({
+                    type: 'STREICHEN',
+                    category: fallbackField.category,
+                    column: fallbackField.column
+                }, turnId);
+            } else {
+                endTurn();
+            }
+        }
+    }
+
+});
+</script>
 
 </body>
 </html>
