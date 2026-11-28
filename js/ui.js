@@ -3,6 +3,7 @@ import { state, globalSettings } from './state.js';
 import { calculateScore, calculateColumnTotals } from './scoring.js';
 import { evaluatePlayerMoveQualities } from './ai.js';
 import { createTribbleSVG, TRIBBLE_ROLL_ICON_SVG } from './tribbles.js';
+import { OPPONENTS, getOpponentById, getOpponentByName, createOpponentIconSVG } from './opponents.js';
 
 export const dom = {
     setupScreen: document.getElementById('setup-screen'),
@@ -15,7 +16,9 @@ export const dom = {
     resumeGameContainer: document.getElementById('resume-game-container'),
     resumeGameInfo: document.getElementById('resume-game-info'),
     resumeGameButton: document.getElementById('resume-game-button'),
-    startPlayerButtons: document.querySelectorAll('.start-option-btn'),
+    opponentPicker: document.getElementById('opponent-picker'),
+    opponentSelectedInfo: document.getElementById('opponent-selected-info'),
+    startPlayerButtons: document.querySelectorAll('.start-option-btn:not(.ai-speed-btn)'),
     playerNameInput: document.getElementById('player-name'),
     rollButton: document.getElementById('roll-button'),
     diceElements: document.querySelectorAll('.dice'),
@@ -23,6 +26,7 @@ export const dom = {
     scoreboardBody: document.getElementById('scoreboard-body'),
     rollsLeftIcons: document.getElementById('rolls-left-icons'),
     aiRollsHistory: document.getElementById('ai-rolls-history'),
+    commlinkBar: document.getElementById('commlink-bar'),
     gameOverModal: document.getElementById('game-over-modal'),
     winnerInfo: document.getElementById('winner-info'),
     finalScoresTable: document.getElementById('final-scores-table'),
@@ -47,6 +51,7 @@ export const dom = {
     screenshotToggle: document.getElementById('screenshot-toggle'),
     logToggle: document.getElementById('log-toggle'),
     tacticalPreviewToggle: document.getElementById('tactical-preview-toggle'),
+    voiceLinesToggle: document.getElementById('voice-lines-toggle'),
     aiSpeedButtons: document.querySelectorAll('.ai-speed-btn'),
     resetGameButton: document.getElementById('reset-game-button'),
     undoButton: document.getElementById('undo-button'),
@@ -66,12 +71,73 @@ function createDieFace(value, index) {
     return `<div class="die-face face-${value}">${dots}</div>${LOCK_ICON_SVG}`;
 }
 
+export function renderOpponentPicker(selectedId, onSelect) {
+    if (!dom.opponentPicker) return;
+
+    const renderStars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+
+    let html = `
+        <button type="button" class="opponent-card opponent-random${selectedId === 'random' ? ' active' : ''}" data-opponent="random">
+            ${createOpponentIconSVG('random', 28)}
+            <span class="opponent-card-meta">
+                <span class="opponent-card-name">ZUFALL</span>
+                <span class="opponent-stars diff-medium">ÜBERRASCHUNGS-GEGNER</span>
+            </span>
+        </button>`;
+
+    OPPONENTS.forEach(opp => {
+        const active = selectedId === opp.id ? ' active' : '';
+        html += `
+            <button type="button" class="opponent-card${active}" data-opponent="${opp.id}" title="${opp.name} (${opp.difficultyLabel}) – ${opp.trait}">
+                ${createOpponentIconSVG(opp.id, 30)}
+                <span class="opponent-card-meta">
+                    <span class="opponent-card-name">${opp.name.toUpperCase()}</span>
+                    <span class="opponent-stars diff-${opp.difficulty}">${renderStars(opp.stars)}</span>
+                </span>
+            </button>`;
+    });
+
+    dom.opponentPicker.innerHTML = html;
+
+    const updateInfo = (id) => {
+        if (!dom.opponentSelectedInfo) return;
+        if (id === 'random') {
+            dom.opponentSelectedInfo.textContent = 'ZUFALL · Wählt automatisch einen Offizier (Einfach, Mittel oder Maximal)';
+        } else {
+            const opp = getOpponentById(id);
+            if (opp) {
+                dom.opponentSelectedInfo.textContent = `${opp.name.toUpperCase()} · ${opp.difficultyLabel} – ${opp.trait}`;
+            }
+        }
+    };
+    updateInfo(selectedId);
+
+    dom.opponentPicker.querySelectorAll('.opponent-card').forEach(card => {
+        card.addEventListener('click', () => {
+            const id = card.dataset.opponent;
+            dom.opponentPicker.querySelectorAll('.opponent-card').forEach(c => c.classList.toggle('active', c === card));
+            updateInfo(id);
+            if (onSelect) onSelect(id);
+        });
+    });
+}
+
 export function buildScoreboard() {
+    const opp = (state.computerOpponentId && getOpponentById(state.computerOpponentId)) || getOpponentByName(state.computerName);
+    const oppIcon = createOpponentIconSVG(opp.id, 24);
+    const oppStars = '★'.repeat(opp.stars);
+
     dom.scoreboardHeader.innerHTML = `
         <tr class="border-b-2 border-lcars-blue">
             <th class="p-2 text-left">KATEGORIE</th>
             <th colspan="4" class="p-2 player-header player-divider" id="player-header-p1">${state.playerName.toUpperCase()}</th>
-            <th colspan="4" class="p-2 player-header player-divider" id="player-header-p2">${state.computerName.toUpperCase()}</th>
+            <th colspan="4" class="p-2 player-header player-divider" id="player-header-p2">
+                <span class="opponent-header-inline" title="${opp.name} (${opp.difficultyLabel}) – ${opp.trait}">
+                    ${oppIcon}
+                    <span>${state.computerName.toUpperCase()}</span>
+                    <span class="opponent-header-stars">${oppStars}</span>
+                </span>
+            </th>
         </tr>
         <tr class="text-xs text-lcars-tan">
             <th class="p-1"></th>
@@ -155,6 +221,24 @@ export function renderAiRollsHistory() {
     }).join('');
 
     dom.aiRollsHistory.innerHTML = `<span class="ai-rolls-label">${state.computerName.toUpperCase()} – WÜRFE:</span>${chips}`;
+}
+
+export function showCommlinkMessage(opponentId, text, event = 'goodMove') {
+    if (!dom.commlinkBar) return;
+    const opp = getOpponentById(opponentId) || getOpponentByName(state.computerName);
+    dom.commlinkBar.classList.remove('commlink-idle', 'commlink-triffel');
+    if (event === 'triffel') dom.commlinkBar.classList.add('commlink-triffel');
+    dom.commlinkBar.innerHTML = `
+        ${createOpponentIconSVG(opp.id, 22)}
+        <span class="commlink-speaker">${opp.name.toUpperCase()}:</span>
+        <span class="commlink-text">„${text}“</span>`;
+}
+
+export function resetCommlinkBar() {
+    if (!dom.commlinkBar) return;
+    dom.commlinkBar.classList.remove('commlink-triffel');
+    dom.commlinkBar.classList.add('commlink-idle');
+    dom.commlinkBar.innerHTML = '<span>COMMLINK BEREIT</span>';
 }
 
 let lastBridgeMood = null;

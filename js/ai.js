@@ -121,9 +121,17 @@ export const KNIFFEL_AI_TABLES = (() => {
     return { CATS, hands, handKeyToIdx, handScores, kepts, keptKeyToIdx, transitions, handKepts };
 })();
 
+const DIFFICULTY_PROFILES = {
+    max:    { noise: 0,    bonusScale: 1.0,  stopBias: -0.25, twoStepLookahead: true,  suboptimalKeepChance: 0    },
+    medium: { noise: 7.5,  bonusScale: 0.75, stopBias:  3.0,  twoStepLookahead: false, suboptimalKeepChance: 0.12 },
+    easy:   { noise: 18.0, bonusScale: 0.35, stopBias:  8.5,  twoStepLookahead: false, suboptimalKeepChance: 0.35 }
+};
+
 export class KniffelAI {
-    constructor(scorecard = {}) {
+    constructor(scorecard = {}, difficulty = 'max') {
         this.scorecard = scorecard;
+        this.difficulty = DIFFICULTY_PROFILES[difficulty] ? difficulty : 'max';
+        this.profile = DIFFICULTY_PROFILES[this.difficulty];
         this.SCORE_CATEGORIES = KNIFFEL_AI_TABLES.CATS;
         this.COLUMNS = ['col1', 'col2', 'col3', 'col4'];
         this.MULTIPLIERS = COLUMN_MULTIPLIERS;
@@ -241,7 +249,7 @@ export class KniffelAI {
             }
         }
 
-        let value = (rawPts - expected) * mult + bonusDelta;
+        let value = (rawPts - expected) * mult + bonusDelta * this.profile.bonusScale;
 
         if (seqUrgency > 0) {
             value += isStrike ? seqUrgency * 0.65 : seqUrgency;
@@ -254,14 +262,19 @@ export class KniffelAI {
         return value;
     }
 
-    _bestMoveForHand(handIdx, moves, allowStrike) {
+    _bestMoveForHand(handIdx, moves, allowStrike, applyNoise = false) {
         let bestVal = -Infinity;
         let bestMove = null;
         let bestIsStrike = false;
+        const noiseAmp = applyNoise ? this.profile.noise : 0;
 
         for (let i = 0; i < moves.length; i++) {
             const m = moves[i];
-            const val = this._evaluateMoveForHand(handIdx, m, allowStrike);
+            let val = this._evaluateMoveForHand(handIdx, m, allowStrike);
+            if (val === -Infinity) continue;
+            if (noiseAmp > 0) {
+                val += (Math.random() - 0.5) * 2 * noiseAmp;
+            }
             if (val > bestVal) {
                 bestVal = val;
                 bestMove = m;
@@ -269,6 +282,15 @@ export class KniffelAI {
             }
         }
         return { value: bestVal, move: bestMove, isStrike: bestIsStrike };
+    }
+
+    _pickKeptOption(scoredOptions) {
+        scoredOptions.sort((a, b) => b.ev - a.ev);
+        if (scoredOptions.length > 1 && this.profile.suboptimalKeepChance > 0 && Math.random() < this.profile.suboptimalKeepChance) {
+            const altIdx = Math.min(scoredOptions.length - 1, 1 + Math.floor(Math.random() * Math.min(2, scoredOptions.length - 1)));
+            return scoredOptions[altIdx];
+        }
+        return scoredOptions[0];
     }
 
     _keptMultisetToMask(dice, keptMultiset) {
@@ -292,7 +314,7 @@ export class KniffelAI {
 
         if (rollNumber >= 3) {
             const moves3 = this._getAvailableMoves(3, true);
-            const best3 = this._bestMoveForHand(handIdx, moves3, true);
+            const best3 = this._bestMoveForHand(handIdx, moves3, true, true);
             if (!best3.move) {
                 return { score: -Infinity, action: 'Keine Aktion möglich', details: null };
             }
@@ -306,7 +328,7 @@ export class KniffelAI {
         const moves3 = this._getAvailableMoves(3, true);
         const V3 = new Float64Array(252);
         for (let h = 0; h < 252; h++) {
-            V3[h] = this._bestMoveForHand(h, moves3, true).value;
+            V3[h] = this._bestMoveForHand(h, moves3, true, false).value;
         }
 
         const transitions = KNIFFEL_AI_TABLES.transitions;
@@ -322,20 +344,13 @@ export class KniffelAI {
 
         if (rollNumber === 2) {
             const moves2 = this._getAvailableMoves(2, false);
-            const bestNow = this._bestMoveForHand(handIdx, moves2, false);
+            const bestNow = this._bestMoveForHand(handIdx, moves2, false, true);
 
-            let bestRerollEV = -Infinity;
-            let bestKeptIdx = -1;
             const keptOptions = KNIFFEL_AI_TABLES.handKepts[handIdx];
-            for (let i = 0; i < keptOptions.length; i++) {
-                const ki = keptOptions[i];
-                if (Q2[ki] > bestRerollEV) {
-                    bestRerollEV = Q2[ki];
-                    bestKeptIdx = ki;
-                }
-            }
+            const scored = keptOptions.map(ki => ({ ki, ev: Q2[ki] }));
+            const chosenKeep = this._pickKeptOption(scored);
 
-            if (bestNow.move && bestNow.value >= bestRerollEV - 0.25) {
+            if (bestNow.move && bestNow.value + this.profile.stopBias >= chosenKeep.ev) {
                 return {
                     score: bestNow.value,
                     action: 'Eintragen',
@@ -343,45 +358,47 @@ export class KniffelAI {
                 };
             }
             return {
-                score: bestRerollEV,
+                score: chosenKeep.ev,
                 action: 'Weiterwürfeln',
-                details: this._keptMultisetToMask(dice, KNIFFEL_AI_TABLES.kepts[bestKeptIdx])
+                details: this._keptMultisetToMask(dice, KNIFFEL_AI_TABLES.kepts[chosenKeep.ki])
             };
         }
 
-        const moves2 = this._getAvailableMoves(2, false);
         const handKepts = KNIFFEL_AI_TABLES.handKepts;
-        const V2 = new Float64Array(252);
-        for (let h = 0; h < 252; h++) {
-            let bestVal = this._bestMoveForHand(h, moves2, false).value;
-            const opts = handKepts[h];
-            for (let i = 0; i < opts.length; i++) {
-                const ev = Q2[opts[i]];
-                if (ev > bestVal) bestVal = ev;
+        const moves1 = this._getAvailableMoves(1, false);
+        const bestNow1 = this._bestMoveForHand(handIdx, moves1, false, true);
+
+        let targetValues;
+        if (this.profile.twoStepLookahead) {
+            const moves2 = this._getAvailableMoves(2, false);
+            const V2 = new Float64Array(252);
+            for (let h = 0; h < 252; h++) {
+                let bestVal = this._bestMoveForHand(h, moves2, false, false).value;
+                const opts = handKepts[h];
+                for (let i = 0; i < opts.length; i++) {
+                    const ev = Q2[opts[i]];
+                    if (ev > bestVal) bestVal = ev;
+                }
+                V2[h] = bestVal;
             }
-            V2[h] = bestVal;
+            targetValues = V2;
+        } else {
+            // 1-Schritt-Lookahead für leichtere/mittlere Gegner
+            targetValues = V3;
         }
 
-        const moves1 = this._getAvailableMoves(1, false);
-        const bestNow1 = this._bestMoveForHand(handIdx, moves1, false);
-
-        let bestRerollEV1 = -Infinity;
-        let bestKeptIdx1 = -1;
         const keptOptions1 = handKepts[handIdx];
-        for (let i = 0; i < keptOptions1.length; i++) {
-            const ki = keptOptions1[i];
+        const scored1 = keptOptions1.map(ki => {
             const trans = transitions[ki];
             let ev = 0;
             for (let t = 0; t < trans.length; t++) {
-                ev += trans[t][1] * V2[trans[t][0]];
+                ev += trans[t][1] * targetValues[trans[t][0]];
             }
-            if (ev > bestRerollEV1) {
-                bestRerollEV1 = ev;
-                bestKeptIdx1 = ki;
-            }
-        }
+            return { ki, ev };
+        });
+        const chosenKeep1 = this._pickKeptOption(scored1);
 
-        if (bestNow1.move && bestNow1.value >= bestRerollEV1 - 0.25) {
+        if (bestNow1.move && bestNow1.value + this.profile.stopBias >= chosenKeep1.ev) {
             return {
                 score: bestNow1.value,
                 action: 'Eintragen',
@@ -389,9 +406,9 @@ export class KniffelAI {
             };
         }
         return {
-            score: bestRerollEV1,
+            score: chosenKeep1.ev,
             action: 'Weiterwürfeln',
-            details: this._keptMultisetToMask(dice, KNIFFEL_AI_TABLES.kepts[bestKeptIdx1])
+            details: this._keptMultisetToMask(dice, KNIFFEL_AI_TABLES.kepts[chosenKeep1.ki])
         };
     }
 }

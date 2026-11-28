@@ -274,6 +274,94 @@ body {
     background-color: rgba(51, 204, 153, 0.10);
 }
 
+/* Gegner-Auswahl im Setup */
+.opponent-picker {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.45rem;
+    margin-bottom: 0.5rem;
+}
+
+.opponent-card {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    background-color: #181c24;
+    border: 2px solid #343b4a;
+    border-radius: 0.55rem;
+    padding: 0.4rem 0.5rem;
+    color: var(--lcars-text);
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.18s ease;
+}
+
+.opponent-card:hover {
+    border-color: var(--lcars-blue);
+    background-color: #202634;
+}
+
+.opponent-card.active {
+    border-color: var(--lcars-orange);
+    background-color: rgba(255, 153, 0, 0.18);
+    box-shadow: 0 0 0 1px rgba(255, 204, 153, 0.4);
+}
+
+.opponent-card.opponent-random {
+    grid-column: 1 / -1;
+    justify-content: center;
+    padding: 0.45rem 0.75rem;
+}
+
+.opponent-card-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.opponent-card-name {
+    font-size: 0.74rem;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.opponent-stars {
+    font-size: 0.65rem;
+    letter-spacing: 0.08em;
+    line-height: 1.1;
+}
+
+.opponent-stars.diff-max { color: #FF9900; }
+.opponent-stars.diff-medium { color: #6699FF; }
+.opponent-stars.diff-easy { color: #33CC99; }
+
+.opponent-selected-info {
+    font-size: 0.72rem;
+    color: var(--lcars-tan);
+    text-align: left;
+    margin-bottom: 0.9rem;
+    min-height: 1.1rem;
+}
+
+.opponent-header-inline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+}
+
+.opponent-icon {
+    flex-shrink: 0;
+    display: inline-block;
+}
+
+.opponent-header-stars {
+    font-size: 0.7rem;
+    opacity: 0.9;
+}
+
 /* --- TRIBBLE HOMMAGE --- */
 .tribble-mascot {
     display: inline-flex;
@@ -443,6 +531,44 @@ body {
 .mini-die.kept {
     background-color: var(--lcars-purple);
     border-color: var(--lcars-tan);
+}
+
+/* LCARS Commlink-Leiste (feste Mindesthöhe gegen Layout-Sprünge) */
+.commlink-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    min-height: 40px;
+    margin-top: 0.45rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 0.5rem;
+    background-color: #11151e;
+    border-left: 4px solid var(--lcars-orange);
+    font-size: 0.78rem;
+    color: var(--lcars-text);
+    transition: opacity 0.25s ease, border-color 0.25s ease;
+}
+
+.commlink-bar.commlink-idle {
+    color: #556070;
+    border-left-color: #2b3344;
+}
+
+.commlink-bar.commlink-triffel {
+    border-left-color: #33CC99;
+    background-color: rgba(51, 204, 153, 0.12);
+}
+
+.commlink-speaker {
+    font-weight: 700;
+    color: var(--lcars-orange);
+    white-space: nowrap;
+}
+
+.commlink-text {
+    font-style: italic;
+    color: var(--lcars-tan);
 }
 
 .score-cell.filled:not(.struck) {

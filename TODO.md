@@ -39,7 +39,12 @@ Geordnete Aufgabenliste, priorisiert nach synergetischem Nutzen (erst saubere St
   - **D) Dezentes LCARS-Icon:** Tribble-Silhouette als Symbol für die verbleibenden Würfe.
 
 ## 6. Wählbare KI-Gegner mit unterschiedlichen Stärken & Profil-Icons
-- [ ] Vor Spielbeginn den Computergegner (oder Zufall) wählbar machen — fest gekoppelt an Charakter-Stärken + ein kleines Profil-Icon neben dem Namen (im Setup und im Scoreboard-Header):
-  - **Maximal-Level (aktueller 2-Wurf-Bellman-Solver):** z. B. *Data*, *Spock*, *Seven of Nine* — volle Rechenstärke, keine künstlichen Schwächen.
-  - **Mittleres Level:** z. B. *Picard*, *Janeway*, *Sisko* — leichtes Bewertungsrauschen oder 1-Schritt-Lookahead, gelegentlich riskantere/konservativere Entscheidungen.
-  - **Einfacheres Level:** z. B. *Worf*, *Riker*, *Geordi* — spürbarere taktische Schwächen (z. B. stärkere Streuung bei der Feldwahl, weniger konsequentes Bonus-Tracking oder selteneres Weiterwürfeln).
+- [x] Vor Spielbeginn den Computergegner (oder **Zufall**) wählbar gemacht — fest gekoppelt an Charakter-Stärken + charakteristische LCARS-Profil-Icons (SVG) im Setup und neben dem Gegnernamen im Scoreboard-Header (`js/opponents.js`, `js/ai.js`, `js/ui.js`):
+  - **Maximal-Level (★★★, voller 2-Wurf-Bellman-Solver, Ø ~1.580):** *Data*, *Spock*, *Seven of Nine*
+  - **Mittleres Level (★★☆, 1-Schritt-Lookahead & leichtes Rauschen, Ø ~1.430):** *Picard*, *Janeway*, *Sisko*
+  - **Einfacheres Level (★☆☆, schlagbar aber fordernd, Ø ~1.240):** *Worf*, *Riker*, *Geordi*
+
+## 7. Gegner-Kommentare & optionale lokale Voice-Samples
+- [x] LCARS-Commlink-Leiste (`#commlink-bar`) mit fester Höhe und charaktertypischen Sprüchen für alle 9 Offiziere (`js/voices.js`) umgesetzt (Events: `start`, `triffel`, `goodMove`, `strike`, `win`, `lose`).
+- [x] Automatische Wiedergabe optionaler lokaler Samples aus `audio/voices/<gegner>/<event>.(mp3|ogg)` mit Fallback auf LCARS-Funk-Chirp (`playCommlinkChirp`).
+- [x] `audio/voices/` in `.gitignore` aufgenommen und Toggle „Gegner-Kommentare“ in den Einstellungen ergänzt.

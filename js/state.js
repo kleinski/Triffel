@@ -1,10 +1,12 @@
-import { CATEGORIES, TOP_DOWN_ORDER, STAR_TREK_NAMES } from './constants.js';
+import { CATEGORIES, TOP_DOWN_ORDER } from './constants.js';
+import { resolveOpponent } from './opponents.js';
 
 export const globalSettings = {
     sound: true,
     screenshots: false,
     logGame: false,
     tacticalPreview: true,
+    voiceLines: true,
     aiSpeed: 'normal' // 'slow' | 'normal' | 'fast'
 };
 
@@ -39,15 +41,17 @@ export function createPlayerScores() {
     return scores;
 }
 
-export function createInitialState(playerName, startChoice = 'player') {
+export function createInitialState(playerName, startChoice = 'player', opponentChoice = 'random') {
     const startingPlayer = startChoice === 'random'
         ? (Math.random() < 0.5 ? 'player' : 'computer')
         : (startChoice === 'computer' ? 'computer' : 'player');
+    const opponent = resolveOpponent(opponentChoice);
 
     return {
         playerName: playerName || 'Spieler 1',
-        computerName: STAR_TREK_NAMES[Math.floor(Math.random() * STAR_TREK_NAMES.length)],
-        aiDifficulty: 'hard',
+        computerName: opponent.name,
+        computerOpponentId: opponent.id,
+        aiDifficulty: opponent.difficulty,
         startingPlayer,
         currentPlayer: startingPlayer,
         turnsPlayed: 0,

@@ -13,8 +13,11 @@ import {
 import {
     dom, buildScoreboard, render, getFinalScoresHTML,
     updateScoreModal, triggerConfetti, takeScreenshot,
-    initTribbleMascots, petTribble, triggerTribbleAlertPulse
+    initTribbleMascots, petTribble, triggerTribbleAlertPulse,
+    renderOpponentPicker, showCommlinkMessage, resetCommlinkBar
 } from './ui.js';
+import { getOpponentByName } from './opponents.js';
+import { triggerOpponentVoice } from './voices.js';
 import { triggerTribbleSwarm } from './tribbles.js';
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -35,6 +38,7 @@ function getAiDelay(phase = 'medium') {
 }
 
 let selectedStartPlayer = 'player';
+let selectedOpponent = 'random';
 
 // --- SETUP & RESUME ---
 function refreshResumeBanner() {
@@ -58,6 +62,12 @@ async function resumeSavedGame() {
     await initAudio();
     saved.settings = { ...globalSettings };
     saved.turnId = (saved.turnId || 1) + 1;
+
+    if (!saved.computerOpponentId) {
+        const opp = getOpponentByName(saved.computerName);
+        saved.computerOpponentId = opp.id;
+        saved.aiDifficulty = opp.difficulty;
+    }
 
     if (saved.turnsPlayed === undefined) {
         saved.turnsPlayed = Math.max(0, ((saved.turn || 1) - 1) * 2 + (saved.currentPlayer === 'computer' ? 1 : 0));
@@ -101,7 +111,7 @@ function resetGameToSetup() {
 }
 
 // --- BOARDING & GAME INIT ---
-async function playBoardingSequence(playerName, startChoice) {
+async function playBoardingSequence(playerName, startChoice, opponentChoice) {
     dom.setupScreen.style.opacity = 0;
     await sleep(500);
     dom.setupScreen.classList.add('hidden');
@@ -134,14 +144,16 @@ async function playBoardingSequence(playerName, startChoice) {
     await sleep(500);
     dom.boardingScreen.classList.remove('active');
     dom.boardingScreen.style.opacity = '';
-    initGame(playerName, startChoice);
+    initGame(playerName, startChoice, opponentChoice);
 }
 
-function initGame(playerName, startChoice = 'player') {
+function initGame(playerName, startChoice = 'player', opponentChoice = 'random') {
     clearGameState();
-    setState(createInitialState(playerName, startChoice));
+    setState(createInitialState(playerName, startChoice, opponentChoice));
     dom.gameContainer.classList.remove('hidden');
     buildScoreboard();
+    resetCommlinkBar();
+    triggerOpponentVoice(state.computerOpponentId, 'start', showCommlinkMessage);
     startTurn();
 }
 
@@ -263,6 +275,7 @@ async function selectScore(category, column) {
         triggerConfetti(cell);
         triggerTribbleSwarm(cell);
         playTribbleSwarmPurr();
+        triggerOpponentVoice(state.computerOpponentId, 'triffel', showCommlinkMessage);
     } else if (isStrike) {
         playTribbleSqueak();
         triggerTribbleAlertPulse();
@@ -323,6 +336,14 @@ async function executeComputerMove(move, turnId = null) {
     if (move.category === 'kniffel' && score === 50) {
         triggerTribbleSwarm(chosenCell);
         playTribbleSwarmPurr();
+        triggerOpponentVoice(state.computerOpponentId, 'triffel', showCommlinkMessage);
+    } else if (move.type === 'STREICHEN') {
+        triggerOpponentVoice(state.computerOpponentId, 'strike', showCommlinkMessage);
+    } else if (
+        ['largeStraight', 'Full House', 'fourOfAKind'].includes(move.category) ||
+        (move.column === 'col4' && score >= 18)
+    ) {
+        triggerOpponentVoice(state.computerOpponentId, 'goodMove', showCommlinkMessage);
     }
     if (chosenCell) {
         chosenCell.style.transition = 'background-color 0.2s';
@@ -335,7 +356,7 @@ async function executeComputerMove(move, turnId = null) {
 
 async function computerTurn() {
     const turnId = state.turnId++;
-    const kiPlayer = new KniffelAI(state.scores.computer);
+    const kiPlayer = new KniffelAI(state.scores.computer, state.aiDifficulty || 'max');
 
     let rollsRemaining = 3;
     let currentDice = [];
@@ -530,8 +551,10 @@ async function gameOver() {
 
     if (playerScore > computerScore) {
         dom.winnerInfo.textContent = `${state.playerName.toUpperCase()} HAT GEWONNEN!`;
+        triggerOpponentVoice(state.computerOpponentId, 'lose', showCommlinkMessage);
     } else if (computerScore > playerScore) {
         dom.winnerInfo.textContent = `${state.computerName.toUpperCase()} HAT GEWONNEN!`;
+        triggerOpponentVoice(state.computerOpponentId, 'win', showCommlinkMessage);
     } else {
         dom.winnerInfo.textContent = 'UNENTSCHIEDEN!';
     }
@@ -578,6 +601,7 @@ function syncSettingsUI() {
     dom.screenshotToggle.checked = globalSettings.screenshots;
     dom.logToggle.checked = globalSettings.logGame;
     dom.tacticalPreviewToggle.checked = globalSettings.tacticalPreview;
+    if (dom.voiceLinesToggle) dom.voiceLinesToggle.checked = globalSettings.voiceLines;
 
     dom.aiSpeedButtons.forEach(btn => {
         btn.classList.toggle('active', btn.dataset.speed === globalSettings.aiSpeed);
@@ -630,6 +654,14 @@ function bindSettings() {
         if (state && state.scores) render();
     });
 
+    if (dom.voiceLinesToggle) {
+        dom.voiceLinesToggle.addEventListener('change', (e) => {
+            globalSettings.voiceLines = e.target.checked;
+            persistSettings();
+            if (!globalSettings.voiceLines) resetCommlinkBar();
+        });
+    }
+
     dom.resetGameButton.addEventListener('click', () => {
         resetGameToSetup();
     });
@@ -645,10 +677,14 @@ function bindEvents() {
 
     dom.resumeGameButton.addEventListener('click', resumeSavedGame);
 
+    renderOpponentPicker(selectedOpponent, (id) => {
+        selectedOpponent = id;
+    });
+
     dom.startGameButton.addEventListener('click', async () => {
         const playerName = dom.playerNameInput.value || 'Spieler 1';
         await initAudio();
-        playBoardingSequence(playerName, selectedStartPlayer);
+        playBoardingSequence(playerName, selectedStartPlayer, selectedOpponent);
     });
 
     dom.rollButton.addEventListener('click', rollDice);

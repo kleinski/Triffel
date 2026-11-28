@@ -138,3 +138,10 @@ export function playTribbleSwarmPurr() {
         tribbleSynth.triggerAttackRelease(freq, '16n', now + idx * 0.08);
     });
 }
+
+export function playCommlinkChirp() {
+    if (!globalSettings.sound || !audioInitialized || !confirmBeep) return;
+    const now = Tone.now();
+    confirmBeep.triggerAttackRelease('G5', '32n', now);
+    confirmBeep.triggerAttackRelease('D6', '32n', now + 0.06);
+}

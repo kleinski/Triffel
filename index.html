@@ -16,8 +16,8 @@
 
     <!-- Setup Screen -->
     <div id="setup-screen" class="modal-backdrop flex">
-        <div class="modal-content w-full max-w-md relative">
-            <div class="grid grid-cols-[48px_1fr_48px] items-center mb-6">
+        <div class="modal-content w-full max-w-xl max-h-[94vh] overflow-y-auto px-2 relative">
+            <div class="grid grid-cols-[48px_1fr_48px] items-center mb-5">
                 <div></div>
                 <div class="flex items-center justify-center gap-3">
                     <span id="setup-tribble" class="tribble-mascot mood-happy" title="Anklicken zum Streicheln"></span>
@@ -35,13 +35,16 @@
             <div id="setup-form">
                 <label for="player-name" class="block mb-2 font-bold text-left text-lcars-tan">CAPTAIN'S NAME:</label>
                 <input type="text" id="player-name" class="setup-input" value="kleinski">
+                <label class="block mb-2 font-bold text-left text-lcars-tan">GEGNER WÄHLEN:</label>
+                <div id="opponent-picker" class="opponent-picker" role="group" aria-label="Gegner wählen"></div>
+                <p id="opponent-selected-info" class="opponent-selected-info"></p>
                 <label class="block mb-2 font-bold text-left text-lcars-tan">WER BEGINNT?</label>
                 <div class="start-player-group" role="group" aria-label="Startspieler">
                     <button type="button" class="start-option-btn active" data-start="player">CAPTAIN</button>
                     <button type="button" class="start-option-btn" data-start="computer">COMPUTER</button>
                     <button type="button" class="start-option-btn" data-start="random">ZUFALL</button>
                 </div>
-                <button id="start-game-button" class="w-full mt-4 lcars-button justify-center">MISSION STARTEN</button>
+                <button id="start-game-button" class="w-full mt-3 lcars-button justify-center">MISSION STARTEN</button>
             </div>
         </div>
     </div>
@@ -95,6 +98,7 @@
                 </div>
             </div>
             <div id="ai-rolls-history" class="ai-rolls-history"></div>
+            <div id="commlink-bar" class="commlink-bar" aria-live="polite"></div>
         </div>
         <div class="lcars-container">
             <table id="scoreboard" class="w-full border-collapse">
@@ -167,6 +171,13 @@
                     <span>Taktische Punkte-Vorschau</span>
                     <div class="toggle-switch">
                         <input type="checkbox" id="tactical-preview-toggle" checked>
+                        <span class="slider"></span>
+                    </div>
+                </label>
+                <label class="toggle-label">
+                    <span>Gegner-Kommentare</span>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="voice-lines-toggle" checked>
                         <span class="slider"></span>
                     </div>
                 </label>
