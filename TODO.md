@@ -32,8 +32,14 @@ Geordnete Aufgabenliste, priorisiert nach synergetischem Nutzen (erst saubere St
 - [x] Toggle in den Einstellungen („Taktische Punkte-Vorschau“), um die Farbcodierung ein- oder auszuschalten.
 
 ## 5. Tribble-Hommage (Visuelle Integration)
-- [ ] Alle vier Konzepte als leichtgewichtige SVG-/CSS-Elemente + Purr-/Quiek-Sound umsetzen:
+- [x] Alle vier Konzepte als leichtgewichtige SVG-/CSS-Elemente + Purr-/Quiek-Sound in `js/tribbles.js`, `js/audio.js`, `js/ui.js` und `css/style.css` umgesetzt:
   - **A) Titel- & Brücken-Maskottchen:** Kleiner stilisierter LCARS-Tribble (SVG) neben dem Titel / im Setup, der beim Anklicken schnurrt und leicht wackelt.
-  - **B) TRIFFEL-Belohnung (Vermehrung!):** Bei jedem gewürfelten **TRIFFEL (50 Punkte)** vermehren sich kleine flauschige Tribbles statt/mit Konfetti und schnurren.
-  - **C) Spielstand-/Stimmungs-Indikator:** Kleiner Tribble auf der Brücke reagiert auf den Spielstand (entspanntes Schnurren bei Führung, nervöses Vibrieren/Quieken wie bei Klingonen bei Rückstand oder Streichen).
-  - **D) Dezentes LCARS-Icon:** Tribble-Silhouette als Status-Emblem / Akzent bei den verbleibenden Wurf-Icons.
+  - **B) TRIFFEL-Belohnung (Vermehrung!):** Bei jedem gewürfelten **TRIFFEL (50 Punkte)** vermehren sich kleine flauschige Tribbles (2 Wellen) und sammeln sich als Mini-Trophäen im Header.
+  - **C) Spielstand-/Stimmungs-Indikator:** Brücken-Tribble + Badge reagieren live auf den Spielstand (SCHNURRT / AUFMERKSAM / KLINGONEN-ALARM!) und quieken/zittern beim Streichen.
+  - **D) Dezentes LCARS-Icon:** Tribble-Silhouette als Symbol für die verbleibenden Würfe.
+
+## 6. Wählbare KI-Gegner mit unterschiedlichen Stärken & Profil-Icons
+- [ ] Vor Spielbeginn den Computergegner (oder Zufall) wählbar machen — fest gekoppelt an Charakter-Stärken + ein kleines Profil-Icon neben dem Namen (im Setup und im Scoreboard-Header):
+  - **Maximal-Level (aktueller 2-Wurf-Bellman-Solver):** z. B. *Data*, *Spock*, *Seven of Nine* — volle Rechenstärke, keine künstlichen Schwächen.
+  - **Mittleres Level:** z. B. *Picard*, *Janeway*, *Sisko* — leichtes Bewertungsrauschen oder 1-Schritt-Lookahead, gelegentlich riskantere/konservativere Entscheidungen.
+  - **Einfacheres Level:** z. B. *Worf*, *Riker*, *Geordi* — spürbarere taktische Schwächen (z. B. stärkere Streuung bei der Feldwahl, weniger konsequentes Bonus-Tracking oder selteneres Weiterwürfeln).

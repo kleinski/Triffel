@@ -41,7 +41,7 @@ export const KNIFFEL_AI_TABLES = (() => {
         switch (catIdx) {
             case 6: return counts.some(c => c >= 3) ? sum : 0; // threeOfAKind
             case 7: return counts.some(c => c >= 4) ? sum : 0; // fourOfAKind
-            case 8: return (counts.includes(3) && counts.includes(2)) ? 25 : 0; // Full House
+            case 8: return ((counts.includes(3) && counts.includes(2)) || counts.includes(5)) ? 25 : 0; // Full House
             case 9: { // smallStraight
                 let mask = 0;
                 for (let i = 0; i < 5; i++) mask |= (1 << (dice[i] - 1));

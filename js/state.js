@@ -5,9 +5,7 @@ export const globalSettings = {
     screenshots: false,
     logGame: false,
     tacticalPreview: true,
-    aiDelayShort: 600,     // Kurze Delays (vor erstem Wurf / nach Würfelauswahl)
-    aiDelayMedium: 900,    // Mittlere Delays (zwischen Würfen)
-    aiDelayLong: 1200      // Lange Delays (Highlight beim Eintragen)
+    aiSpeed: 'normal' // 'slow' | 'normal' | 'fast'
 };
 
 export let state = {};
@@ -65,6 +63,7 @@ export function createInitialState(playerName, startChoice = 'player') {
         },
         hasRolledMoreThanOnce: false,
         lastAiMove: null,
+        lastAiRolls: [],
         screenshotCounter: 1,
         gameLog: [],
         settings: { ...globalSettings },

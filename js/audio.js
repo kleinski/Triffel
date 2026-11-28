@@ -1,7 +1,7 @@
 import { globalSettings } from './state.js';
 
 let audioInitialized = false;
-let computerVoice, confirmBeep, warpSound, shaker, singleHit, shakeLoop, computerChatter, computerChatterSeq;
+let computerVoice, confirmBeep, warpSound, shaker, singleHit, shakeLoop, computerChatter, computerChatterSeq, tribbleSynth;
 
 export async function initAudio() {
     if (typeof Tone === 'undefined') return;
@@ -52,6 +52,12 @@ export async function initAudio() {
         computerChatterSeq = new Tone.Sequence((time, note) => {
             if (note) computerChatter.triggerAttackRelease(note, "32n", time);
         }, notes, "16n");
+
+        tribbleSynth = new Tone.Synth({
+            oscillator: { type: "sine" },
+            volume: -14,
+            envelope: { attack: 0.03, decay: 0.14, sustain: 0.15, release: 0.18 }
+        }).toDestination();
 
         Tone.Master.mute = !globalSettings.sound;
         audioInitialized = true;
@@ -107,4 +113,28 @@ export function stopComputerChatterAndBeep() {
     if (computerChatterSeq) computerChatterSeq.stop();
     Tone.Transport.stop();
     if (confirmBeep) confirmBeep.triggerAttackRelease("A3", "16n");
+}
+
+export function playTribblePurr() {
+    if (!globalSettings.sound || !audioInitialized || !tribbleSynth) return;
+    const now = Tone.now();
+    tribbleSynth.triggerAttackRelease(190, '16n', now);
+    tribbleSynth.triggerAttackRelease(235, '16n', now + 0.09);
+    tribbleSynth.triggerAttackRelease(175, '8n', now + 0.18);
+}
+
+export function playTribbleSqueak() {
+    if (!globalSettings.sound || !audioInitialized || !tribbleSynth) return;
+    const now = Tone.now();
+    tribbleSynth.triggerAttackRelease(780, '32n', now);
+    tribbleSynth.triggerAttackRelease(1240, '32n', now + 0.055);
+    tribbleSynth.triggerAttackRelease(890, '16n', now + 0.11);
+}
+
+export function playTribbleSwarmPurr() {
+    if (!globalSettings.sound || !audioInitialized || !tribbleSynth) return;
+    const now = Tone.now();
+    [220, 277, 330, 440].forEach((freq, idx) => {
+        tribbleSynth.triggerAttackRelease(freq, '16n', now + idx * 0.08);
+    });
 }

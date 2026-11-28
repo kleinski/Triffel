@@ -220,8 +220,9 @@ body {
 }
 
 .score-cell.available.potential-score.quality-top {
-    background-color: rgba(51, 204, 153, 0.50);
+    background-color: rgba(51, 204, 153, 0.60);
     color: #ffffff;
+    box-shadow: inset 0 0 0 1px #33CC99;
 }
 .score-cell.available.potential-score.quality-top:hover {
     background-color: #33CC99;
@@ -271,6 +272,177 @@ body {
     padding: 0.85rem;
     margin-bottom: 1.25rem;
     background-color: rgba(51, 204, 153, 0.10);
+}
+
+/* --- TRIBBLE HOMMAGE --- */
+.tribble-mascot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.2s ease;
+    user-select: none;
+}
+
+.tribble-mascot:hover {
+    transform: scale(1.1);
+}
+
+@keyframes tribble-breathe {
+    0%, 100% { transform: scale(1, 1); }
+    50%      { transform: scale(1.06, 0.94); }
+}
+
+@keyframes tribble-happy-hop {
+    0%, 100% { transform: translateY(0) scale(1); }
+    35%      { transform: translateY(-7px) scale(1.12, 0.9); }
+    70%      { transform: translateY(-2px) scale(0.95, 1.06); }
+}
+
+@keyframes tribble-agitated-shake {
+    0%, 100% { transform: translateX(0) rotate(0deg); }
+    20%      { transform: translateX(-3px) rotate(-5deg); }
+    40%      { transform: translateX(3px) rotate(5deg); }
+    60%      { transform: translateX(-2px) rotate(-4deg); }
+    80%      { transform: translateX(2px) rotate(4deg); }
+}
+
+.tribble-mascot.mood-happy .tribble-svg {
+    animation: tribble-breathe 3.2s ease-in-out infinite;
+}
+
+.tribble-mascot.mood-neutral .tribble-svg {
+    animation: tribble-breathe 2.2s ease-in-out infinite;
+}
+
+.tribble-mascot.mood-alert .tribble-svg {
+    animation: tribble-agitated-shake 0.45s ease-in-out infinite;
+    filter: drop-shadow(0 0 6px rgba(255, 51, 51, 0.75));
+}
+
+.tribble-mascot.purring .tribble-svg {
+    animation: tribble-happy-hop 0.45s ease-in-out 2;
+    filter: drop-shadow(0 0 8px rgba(255, 204, 153, 0.85));
+}
+
+.tribble-purr-bubble {
+    position: absolute;
+    top: -18px;
+    right: -12px;
+    font-size: 0.65rem;
+    color: var(--lcars-tan);
+    pointer-events: none;
+    animation: tribble-bubble-rise 0.9s ease-out forwards;
+}
+
+@keyframes tribble-bubble-rise {
+    0%   { opacity: 0; transform: translateY(4px) scale(0.8); }
+    25%  { opacity: 1; transform: translateY(-2px) scale(1); }
+    100% { opacity: 0; transform: translateY(-16px) scale(1.05); }
+}
+
+.tribble-mood-badge {
+    font-size: 0.7rem;
+    letter-spacing: 0.05em;
+    padding: 0.2rem 0.6rem;
+    border-radius: 9999px;
+    border: 1px solid var(--lcars-tan);
+    color: var(--lcars-tan);
+    background-color: rgba(255, 204, 153, 0.1);
+}
+
+.tribble-mood-badge.mood-alert {
+    border-color: var(--lcars-red-hover);
+    color: #ff9999;
+    background-color: rgba(204, 0, 0, 0.22);
+}
+
+.tribble-mood-badge.mood-happy {
+    border-color: #33CC99;
+    color: #99f0d0;
+    background-color: rgba(51, 204, 153, 0.14);
+}
+
+.tribble-trophy-rack {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 24px;
+}
+
+.tribble-particle {
+    position: fixed;
+    pointer-events: none;
+    z-index: 120;
+    opacity: 0;
+    transition: transform 0.95s cubic-bezier(0.2, 0.8, 0.3, 1), opacity 0.6s ease-out;
+}
+
+.tribble-roll-icon {
+    transition: transform 0.2s ease;
+}
+
+/* Letzte 3 Würfe des Computergegners (feste Mindesthöhe verhindert Layout-Sprünge) */
+.ai-rolls-history {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    min-height: 46px;
+    margin-top: 0.5rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid #2b3344;
+    font-size: 0.75rem;
+    color: var(--lcars-tan);
+}
+
+.ai-rolls-placeholder {
+    color: #556070;
+    letter-spacing: 0.05em;
+}
+
+.ai-rolls-label {
+    font-weight: 700;
+    color: var(--lcars-orange);
+    letter-spacing: 0.04em;
+}
+
+.ai-roll-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background-color: #161a24;
+    border: 1px solid #384152;
+    border-radius: 0.5rem;
+    padding: 0.25rem 0.5rem;
+}
+
+.ai-roll-num {
+    font-size: 0.68rem;
+    color: var(--lcars-blue);
+    font-weight: 700;
+    margin-right: 0.1rem;
+}
+
+.mini-die {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    background-color: var(--lcars-tan);
+    color: var(--lcars-bg);
+    font-weight: 800;
+    font-size: 0.78rem;
+    border: 1px solid var(--lcars-orange);
+}
+
+.mini-die.kept {
+    background-color: var(--lcars-purple);
+    border-color: var(--lcars-tan);
 }
 
 .score-cell.filled:not(.struck) {
@@ -415,8 +587,28 @@ body {
 }
 
 .section-divider > td {
-    border-top-width: 1px !important;
-    border-top-color: #333 !important;
+    border-top: 2px solid var(--lcars-divider-color) !important;
+}
+
+/* Abwechselnde Zebra-Färbung für Ergebniszeilen (Summenzeilen bleiben unverändert) */
+tr.score-row-even > .category-name {
+    background-color: #20232C;
+}
+tr.score-row-even > .score-cell:not(.available):not(.filled) {
+    background-color: #0B0D12;
+}
+tr.score-row-even > .score-cell.filled {
+    background-color: #20232C;
+}
+
+tr.score-row-odd > .category-name {
+    background-color: #303544;
+}
+tr.score-row-odd > .score-cell:not(.available):not(.filled) {
+    background-color: #161A24;
+}
+tr.score-row-odd > .score-cell.filled {
+    background-color: #303544;
 }
 
 .corner-button {

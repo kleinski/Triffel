@@ -17,12 +17,16 @@
     <!-- Setup Screen -->
     <div id="setup-screen" class="modal-backdrop flex">
         <div class="modal-content w-full max-w-md relative">
-             <div style="position: absolute; top: 1rem; right: 1rem; z-index: 40;">
-                <button id="settings-button-setup" class="lcars-button corner-button">
+            <div class="grid grid-cols-[48px_1fr_48px] items-center mb-6">
+                <div></div>
+                <div class="flex items-center justify-center gap-3">
+                    <span id="setup-tribble" class="tribble-mascot mood-happy" title="Anklicken zum Streicheln"></span>
+                    <h1 class="text-3xl font-bold text-white">TRIFFEL</h1>
+                </div>
+                <button id="settings-button-setup" class="lcars-button corner-button justify-self-end" title="Einstellungen">
                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
                 </button>
             </div>
-            <h1 class="text-3xl font-bold mb-6 text-white">TRIFFEL</h1>
             <div id="resume-game-container" class="resume-box hidden">
                 <p class="text-xs uppercase tracking-wider text-lcars-tan mb-1">OFFENE MISSION GEFUNDEN</p>
                 <p id="resume-game-info" class="text-sm text-white mb-3"></p>
@@ -49,7 +53,16 @@
 
     <!-- Game Container -->
     <div id="game-container" class="max-w-7xl mx-auto hidden">
-        <h1 class="text-3xl md:text-4xl font-bold text-center mb-6 text-lcars-orange">TRIFFEL</h1>
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-3 mb-6">
+            <div class="flex items-center gap-3">
+                <span id="bridge-tribble" class="tribble-mascot mood-happy" title="Brücken-Tribble – anklicken zum Streicheln"></span>
+                <h1 class="text-3xl md:text-4xl font-bold text-lcars-orange">TRIFFEL</h1>
+            </div>
+            <div class="flex items-center gap-2">
+                <span id="tribble-mood-badge" class="tribble-mood-badge mood-happy">SCHNURRT</span>
+                <div id="tribble-trophy-rack" class="tribble-trophy-rack" title="Gewürfelte TRIFFEL in dieser Mission"></div>
+            </div>
+        </div>
         <div class="lcars-container mb-6">
             <div class="flex items-center justify-between p-4">
                  <div class="flex flex-col gap-2">
@@ -81,6 +94,7 @@
                     </button>
                 </div>
             </div>
+            <div id="ai-rolls-history" class="ai-rolls-history"></div>
         </div>
         <div class="lcars-container">
             <table id="scoreboard" class="w-full border-collapse">
@@ -150,49 +164,37 @@
                     </div>
                 </label>
                 <label class="toggle-label">
-                    <span>Screenshots</span>
-                    <div class="toggle-switch">
-                        <input type="checkbox" id="screenshot-toggle">
-                        <span class="slider"></span>
-                    </div>
-                </label>
-                <label class="toggle-label">
-                    <span>Spielprotokoll</span>
-                    <div class="toggle-switch">
-                        <input type="checkbox" id="log-toggle">
-                        <span class="slider"></span>
-                    </div>
-                </label>
-                <label class="toggle-label">
                     <span>Taktische Punkte-Vorschau</span>
                     <div class="toggle-switch">
                         <input type="checkbox" id="tactical-preview-toggle" checked>
                         <span class="slider"></span>
                     </div>
                 </label>
+                <!-- Versteckte Dev-Optionen (über ?debug=1 einblendbar) -->
+                <div id="dev-settings" class="hidden space-y-4 pt-2 border-t border-gray-700">
+                    <label class="toggle-label">
+                        <span>Screenshots (Dev)</span>
+                        <div class="toggle-switch">
+                            <input type="checkbox" id="screenshot-toggle">
+                            <span class="slider"></span>
+                        </div>
+                    </label>
+                    <label class="toggle-label">
+                        <span>Spielprotokoll (Dev)</span>
+                        <div class="toggle-switch">
+                            <input type="checkbox" id="log-toggle">
+                            <span class="slider"></span>
+                        </div>
+                    </label>
+                </div>
                 
-                <!-- AI Delay Settings -->
+                <!-- AI Speed Setting -->
                 <div class="mt-6 pt-4 border-t border-gray-600">
-                    <h3 class="text-lg font-bold mb-4 text-lcars-blue">KI-GESCHWINDIGKEIT</h3>
-                    
-                    <div class="space-y-4">
-                        <div>
-                            <label class="block mb-2 text-sm">Kurze Pausen: <span id="delay-short-value">0.6s</span></label>
-                            <input type="range" id="delay-short" min="200" max="3000" step="100" value="600" 
-                                   class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer slider-range">
-                        </div>
-                        
-                        <div>
-                            <label class="block mb-2 text-sm">Mittlere Pausen: <span id="delay-medium-value">0.9s</span></label>
-                            <input type="range" id="delay-medium" min="300" max="4000" step="100" value="900" 
-                                   class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer slider-range">
-                        </div>
-                        
-                        <div>
-                            <label class="block mb-2 text-sm">Lange Pausen: <span id="delay-long-value">1.2s</span></label>
-                            <input type="range" id="delay-long" min="400" max="5000" step="100" value="1200" 
-                                   class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer slider-range">
-                        </div>
+                    <h3 class="text-lg font-bold mb-3 text-lcars-blue">KI-GESCHWINDIGKEIT</h3>
+                    <div class="start-player-group" role="group" aria-label="KI-Geschwindigkeit">
+                        <button type="button" class="start-option-btn ai-speed-btn" data-speed="slow">LANGSAM</button>
+                        <button type="button" class="start-option-btn ai-speed-btn active" data-speed="normal">NORMAL</button>
+                        <button type="button" class="start-option-btn ai-speed-btn" data-speed="fast">SCHNELL</button>
                     </div>
                 </div>
 

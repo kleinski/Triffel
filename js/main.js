@@ -1,21 +1,38 @@
 import { TOP_DOWN_ORDER, COLUMN_MULTIPLIERS } from './constants.js';
 import { globalSettings, state, setState, applyStoredSettings, createInitialState } from './state.js';
-import { calculateScore } from './scoring.js';
+import { calculateScore, hasOnlyCol4Remaining } from './scoring.js';
 import { KniffelAI, findAvailableFieldToStrike } from './ai.js';
 import {
     saveSettings, loadSettings, saveGameState, loadGameState, clearGameState
 } from './storage.js';
 import {
     initAudio, setMuted, playConfirmBeep, playComputerVoice,
-    playWarpSound, playRollStart, playRollStop, stopComputerChatterAndBeep
+    playWarpSound, playRollStart, playRollStop, stopComputerChatterAndBeep,
+    playTribblePurr, playTribbleSqueak, playTribbleSwarmPurr
 } from './audio.js';
 import {
     dom, buildScoreboard, render, getFinalScoresHTML,
-    updateScoreModal, triggerConfetti, takeScreenshot
+    updateScoreModal, triggerConfetti, takeScreenshot,
+    initTribbleMascots, petTribble, triggerTribbleAlertPulse
 } from './ui.js';
+import { triggerTribbleSwarm } from './tribbles.js';
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 const TOTAL_TURNS = TOP_DOWN_ORDER.length * 4 * 2; // 52 Runden × 2 Spieler = 104 Einzelzüge
+
+const AI_SPEED_PROFILES = {
+    slow:   { short: 950, medium: 1450, long: 1500 },
+    normal: { short: 550, medium:  850, long: 1100 },
+    fast:   { short: 250, medium:  400, long:  600 }
+};
+
+function getAiDelay(phase = 'medium') {
+    const profile = AI_SPEED_PROFILES[globalSettings.aiSpeed] || AI_SPEED_PROFILES.normal;
+    const base = profile[phase] || profile.medium;
+    // Leichte natürliche Zufallsvariation (±20%)
+    const jitter = 0.8 + Math.random() * 0.4;
+    return Math.round(base * jitter);
+}
 
 let selectedStartPlayer = 'player';
 
@@ -207,6 +224,10 @@ async function rollDice() {
 
     if (state.rollsLeft === 2) {
         state.firstRollDice = [...state.dice];
+        // Wenn nur noch Spalte 4 (nur 1. Wurf) offen ist, sind weitere Würfe sinnlos -> sofort werten/streichen
+        if (hasOnlyCol4Remaining(state.scores.player)) {
+            state.rollsLeft = 0;
+        }
     }
 
     state.gamePhase = state.rollsLeft === 0 ? 'scoring' : 'afterRoll';
@@ -240,6 +261,11 @@ async function selectScore(category, column) {
     state.scores.player[column][category] = score;
     if (category === 'kniffel' && score === 50) {
         triggerConfetti(cell);
+        triggerTribbleSwarm(cell);
+        playTribbleSwarmPurr();
+    } else if (isStrike) {
+        playTribbleSqueak();
+        triggerTribbleAlertPulse();
     }
 
     if (state.settings.logGame) {
@@ -294,10 +320,14 @@ async function executeComputerMove(move, turnId = null) {
     }
 
     const chosenCell = document.getElementById(`computer-${move.category}-${move.column}`);
+    if (move.category === 'kniffel' && score === 50) {
+        triggerTribbleSwarm(chosenCell);
+        playTribbleSwarmPurr();
+    }
     if (chosenCell) {
         chosenCell.style.transition = 'background-color 0.2s';
         chosenCell.style.backgroundColor = 'var(--lcars-orange)';
-        await sleep(Math.min(state.settings.aiDelayLong, 1500));
+        await sleep(getAiDelay('long'));
         chosenCell.style.backgroundColor = '';
     }
     endTurn();
@@ -314,11 +344,12 @@ async function computerTurn() {
     state.dice = [0, 0, 0, 0, 0];
     state.kept = [false, false, false, false, false];
     state.hasRolledMoreThanOnce = false;
+    state.lastAiRolls = [];
     render();
 
     if (turnId !== state.turnId - 1) return;
 
-    await sleep(state.settings.aiDelayShort);
+    await sleep(getAiDelay('short'));
     if (turnId !== state.turnId - 1) return;
 
     // ERSTER WURF
@@ -328,7 +359,9 @@ async function computerTurn() {
     state.gamePhase = 'afterRoll';
     currentDice = [...state.dice];
     state.firstRollDice = [...state.dice];
-    rollsRemaining--;
+    state.lastAiRolls = [{ roll: 1, dice: [...state.dice], kept: [false, false, false, false, false] }];
+    const onlyCol4Left = hasOnlyCol4Remaining(state.scores.computer);
+    rollsRemaining = onlyCol4Left ? 0 : rollsRemaining - 1;
     state.rollsLeft = rollsRemaining;
     render();
 
@@ -344,7 +377,7 @@ async function computerTurn() {
         });
     }
 
-    await sleep(state.settings.aiDelayMedium);
+    await sleep(getAiDelay('medium'));
 
     while (rollsRemaining > 0) {
         if (turnId !== state.turnId - 1) return;
@@ -369,9 +402,12 @@ async function computerTurn() {
             return;
         } else if (decision.action === 'Weiterwürfeln' && decision.details) {
             state.kept = decision.details;
+            if (state.lastAiRolls.length > 0) {
+                state.lastAiRolls[state.lastAiRolls.length - 1].kept = [...state.kept];
+            }
             render();
 
-            await sleep(state.settings.aiDelayShort);
+            await sleep(getAiDelay('short'));
             if (turnId !== state.turnId - 1) return;
 
             const diceToRollCount = state.kept.filter(k => !k).length;
@@ -390,6 +426,11 @@ async function computerTurn() {
 
             state.gamePhase = 'afterRoll';
             currentDice = [...state.dice];
+            state.lastAiRolls.push({
+                roll: state.lastAiRolls.length + 1,
+                dice: [...state.dice],
+                kept: [false, false, false, false, false]
+            });
             render();
 
             if (state.settings.logGame) {
@@ -404,7 +445,7 @@ async function computerTurn() {
                 });
             }
 
-            await sleep(state.settings.aiDelayMedium);
+            await sleep(getAiDelay('medium'));
         } else {
             rollsRemaining = 0;
             break;
@@ -414,7 +455,16 @@ async function computerTurn() {
     if (turnId !== state.turnId - 1) return;
 
     kiPlayer.scorecard = state.scores.computer;
-    const finalDecision = kiPlayer.getBestAction(currentDice, 3);
+    // Wenn nur noch col4 offen ist, darf nach dem 1. Wurf in col4 gepunktet werden (sonst streichen)
+    let finalDecision;
+    if (onlyCol4Left) {
+        const col4Decision = kiPlayer.getBestAction(currentDice, 1);
+        finalDecision = col4Decision.action === 'Eintragen'
+            ? col4Decision
+            : kiPlayer.getBestAction(currentDice, 3);
+    } else {
+        finalDecision = kiPlayer.getBestAction(currentDice, 3);
+    }
 
     if (finalDecision.action === 'Eintragen' && finalDecision.details) {
         await executeComputerMove({
@@ -529,12 +579,13 @@ function syncSettingsUI() {
     dom.logToggle.checked = globalSettings.logGame;
     dom.tacticalPreviewToggle.checked = globalSettings.tacticalPreview;
 
-    dom.delayShortSlider.value = globalSettings.aiDelayShort;
-    dom.delayMediumSlider.value = globalSettings.aiDelayMedium;
-    dom.delayLongSlider.value = globalSettings.aiDelayLong;
-    dom.delayShortValue.textContent = (globalSettings.aiDelayShort / 1000).toFixed(1) + 's';
-    dom.delayMediumValue.textContent = (globalSettings.aiDelayMedium / 1000).toFixed(1) + 's';
-    dom.delayLongValue.textContent = (globalSettings.aiDelayLong / 1000).toFixed(1) + 's';
+    dom.aiSpeedButtons.forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.speed === globalSettings.aiSpeed);
+    });
+
+    if (dom.devSettings && new URLSearchParams(window.location.search).get('debug') === '1') {
+        dom.devSettings.classList.remove('hidden');
+    }
 }
 
 function persistSettings() {
@@ -549,22 +600,12 @@ function bindSettings() {
     applyStoredSettings(loadSettings());
     syncSettingsUI();
 
-    dom.delayShortSlider.addEventListener('input', (e) => {
-        globalSettings.aiDelayShort = parseInt(e.target.value, 10);
-        dom.delayShortValue.textContent = (globalSettings.aiDelayShort / 1000).toFixed(1) + 's';
-        persistSettings();
-    });
-
-    dom.delayMediumSlider.addEventListener('input', (e) => {
-        globalSettings.aiDelayMedium = parseInt(e.target.value, 10);
-        dom.delayMediumValue.textContent = (globalSettings.aiDelayMedium / 1000).toFixed(1) + 's';
-        persistSettings();
-    });
-
-    dom.delayLongSlider.addEventListener('input', (e) => {
-        globalSettings.aiDelayLong = parseInt(e.target.value, 10);
-        dom.delayLongValue.textContent = (globalSettings.aiDelayLong / 1000).toFixed(1) + 's';
-        persistSettings();
+    dom.aiSpeedButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+            globalSettings.aiSpeed = btn.dataset.speed;
+            dom.aiSpeedButtons.forEach(b => b.classList.toggle('active', b === btn));
+            persistSettings();
+        });
     });
 
     dom.soundToggle.addEventListener('change', (e) => {
@@ -648,6 +689,7 @@ function bindEvents() {
             const restored = JSON.parse(JSON.stringify(state.lastPlayerState));
             restored.turnId = nextTurnId;
             restored.undoUsedThisTurn = true;
+            restored.settings = { ...globalSettings };
             setState(restored);
             saveGameState(state);
             render();
@@ -656,8 +698,18 @@ function bindEvents() {
     });
 
     dom.undoNoButton.addEventListener('click', () => dom.undoModal.classList.add('hidden'));
+
+    [dom.setupTribble, dom.bridgeTribble].forEach(el => {
+        if (!el) return;
+        el.addEventListener('click', async () => {
+            await initAudio();
+            playTribblePurr();
+            petTribble(el);
+        });
+    });
 }
 
+initTribbleMascots();
 bindSettings();
 bindEvents();
 refreshResumeBanner();

@@ -16,7 +16,7 @@ export function calculateScore(category, dice) {
         case 'sixes': return counts[5] * 6;
         case 'threeOfAKind': return counts.some(c => c >= 3) ? sum : 0;
         case 'fourOfAKind': return counts.some(c => c >= 4) ? sum : 0;
-        case 'Full House': return counts.includes(3) && counts.includes(2) ? 25 : 0;
+        case 'Full House': return ((counts.includes(3) && counts.includes(2)) || counts.includes(5)) ? 25 : 0;
         case 'kniffel': return counts.some(c => c >= 5) ? 50 : 0;
         case 'chance': return sum;
         case 'smallStraight': return /1234|2345|3456/.test([...new Set(dice)].sort().join('')) ? 30 : 0;
@@ -67,4 +67,17 @@ export function isFieldAvailable(scorecard, category, column) {
         return true;
     }
     return false;
+}
+
+export function hasOnlyCol4Remaining(scorecard) {
+    for (const col of ['col1', 'col2', 'col3']) {
+        const colData = scorecard[col];
+        if (!colData) return false;
+        for (const catId of TOP_DOWN_ORDER) {
+            if (colData[catId] === null || colData[catId] === undefined) {
+                return false;
+            }
+        }
+    }
+    return true;
 }
