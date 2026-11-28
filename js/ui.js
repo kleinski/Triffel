@@ -1,0 +1,310 @@
+import { CATEGORIES, TOP_DOWN_ORDER, COLUMN_MULTIPLIERS, DIE_ICON_SVG, LOCK_ICON_SVG } from './constants.js';
+import { state, globalSettings } from './state.js';
+import { calculateScore, calculateColumnTotals } from './scoring.js';
+import { evaluatePlayerMoveQualities } from './ai.js';
+
+export const dom = {
+    setupScreen: document.getElementById('setup-screen'),
+    gameContainer: document.getElementById('game-container'),
+    startGameButton: document.getElementById('start-game-button'),
+    resumeGameContainer: document.getElementById('resume-game-container'),
+    resumeGameInfo: document.getElementById('resume-game-info'),
+    resumeGameButton: document.getElementById('resume-game-button'),
+    startPlayerButtons: document.querySelectorAll('.start-option-btn'),
+    playerNameInput: document.getElementById('player-name'),
+    rollButton: document.getElementById('roll-button'),
+    diceElements: document.querySelectorAll('.dice'),
+    scoreboardHeader: document.getElementById('scoreboard-header'),
+    scoreboardBody: document.getElementById('scoreboard-body'),
+    rollsLeftIcons: document.getElementById('rolls-left-icons'),
+    gameOverModal: document.getElementById('game-over-modal'),
+    winnerInfo: document.getElementById('winner-info'),
+    finalScoresTable: document.getElementById('final-scores-table'),
+    newGameButton: document.getElementById('new-game-button'),
+    boardingScreen: document.getElementById('boarding-screen'),
+    boardingTextContainer: document.getElementById('boarding-text-container'),
+    helpButton: document.getElementById('help-button'),
+    helpModal: document.getElementById('help-modal'),
+    closeHelpButton: document.getElementById('close-help-button'),
+    showScoreButton: document.getElementById('show-score-button'),
+    scoreModal: document.getElementById('score-modal'),
+    scoreModalContent: document.getElementById('score-modal-content'),
+    closeScoreButton: document.getElementById('close-score-button'),
+    missionAnalysisModal: document.getElementById('mission-analysis-modal'),
+    missionAnalysisTextContainer: document.getElementById('mission-analysis-text-container'),
+    settingsButton: document.getElementById('settings-button'),
+    settingsButtonSetup: document.getElementById('settings-button-setup'),
+    settingsModal: document.getElementById('settings-modal'),
+    closeSettingsButton: document.getElementById('close-settings-button'),
+    soundToggle: document.getElementById('sound-toggle'),
+    screenshotToggle: document.getElementById('screenshot-toggle'),
+    logToggle: document.getElementById('log-toggle'),
+    tacticalPreviewToggle: document.getElementById('tactical-preview-toggle'),
+    resetGameButton: document.getElementById('reset-game-button'),
+    undoButton: document.getElementById('undo-button'),
+    undoModal: document.getElementById('undo-modal'),
+    undoYesButton: document.getElementById('undo-yes-button'),
+    undoNoButton: document.getElementById('undo-no-button'),
+    delayShortSlider: document.getElementById('delay-short'),
+    delayMediumSlider: document.getElementById('delay-medium'),
+    delayLongSlider: document.getElementById('delay-long'),
+    delayShortValue: document.getElementById('delay-short-value'),
+    delayMediumValue: document.getElementById('delay-medium-value'),
+    delayLongValue: document.getElementById('delay-long-value')
+};
+
+function createDieFace(value, index) {
+    if (value === 0 || (state.gamePhase === 'rolling' && !state.kept[index])) {
+        return '?';
+    }
+    let dots = '';
+    for (let i = 0; i < value; i++) {
+        dots += '<div class="dot"></div>';
+    }
+    return `<div class="die-face face-${value}">${dots}</div>${LOCK_ICON_SVG}`;
+}
+
+export function buildScoreboard() {
+    dom.scoreboardHeader.innerHTML = `
+        <tr class="border-b-2 border-lcars-blue">
+            <th class="p-2 text-left">KATEGORIE</th>
+            <th colspan="4" class="p-2 player-header" id="player-header-p1">${state.playerName.toUpperCase()}</th>
+            <th colspan="4" class="p-2 player-header player-divider" id="player-header-p2">${state.computerName.toUpperCase()}</th>
+        </tr>
+        <tr class="text-xs text-lcars-tan">
+            <th class="p-1"></th>
+            <th class="p-1 font-normal">x1</th>
+            <th class="p-1 font-normal">x2 O-U</th>
+            <th class="p-1 font-normal">x2 U-O</th>
+            <th class="p-1 font-normal">x3 Wurf 1</th>
+            <th class="p-1 font-normal player-divider">x1</th>
+            <th class="p-1 font-normal">x2 O-U</th>
+            <th class="p-1 font-normal">x2 U-O</th>
+            <th class="p-1 font-normal">x3 Wurf 1</th>
+        </tr>`;
+
+    dom.scoreboardBody.innerHTML = '';
+    const dividerAfterRows = ['sixes', 'upperGrandTotal', 'chance'];
+
+    CATEGORIES.forEach(cat => {
+        const row = document.createElement('tr');
+        if (cat.isTotal) row.classList.add('total-row');
+        if (dividerAfterRows.includes(cat.id)) {
+            row.classList.add('section-divider');
+        }
+
+        row.innerHTML += `<td class="category-name">${cat.name}</td>`;
+        ['player', 'computer'].forEach(player => {
+            for (let i = 1; i <= 4; i++) {
+                let cellClasses = 'score-cell border-l';
+                if (player === 'computer' && i === 1) {
+                    cellClasses += ' player-divider';
+                }
+                row.innerHTML += `<td id="${player}-${cat.id}-col${i}" class="${cellClasses}" data-player="${player}" data-category="${cat.id}" data-column="col${i}"></td>`;
+            }
+        });
+        dom.scoreboardBody.appendChild(row);
+    });
+}
+
+export function render() {
+    dom.diceElements.forEach((die, index) => {
+        die.innerHTML = createDieFace(state.dice[index], index);
+        die.classList.toggle('kept', state.kept[index]);
+        die.classList.toggle('rolling', state.gamePhase === 'rolling' && !state.kept[index]);
+    });
+
+    const p1Header = document.getElementById('player-header-p1');
+    const p2Header = document.getElementById('player-header-p2');
+    if (p1Header) p1Header.classList.toggle('active-player', state.currentPlayer === 'player');
+    if (p2Header) p2Header.classList.toggle('active-player', state.currentPlayer === 'computer');
+
+    dom.rollsLeftIcons.innerHTML = Array(state.rollsLeft).fill(DIE_ICON_SVG).join('');
+    dom.rollButton.disabled = state.currentPlayer !== 'player' || state.rollsLeft === 0 || state.gamePhase === 'rolling';
+    dom.undoButton.style.display = state.lastPlayerState && !state.undoUsedThisTurn ? 'flex' : 'none';
+
+    updateAllScoresUI();
+    highlightAvailableCells();
+}
+
+export function updateAllScoresUI() {
+    ['player', 'computer'].forEach(player => {
+        for (let i = 1; i <= 4; i++) {
+            const col = `col${i}`;
+            const colScores = state.scores[player][col];
+
+            TOP_DOWN_ORDER.forEach(catId => {
+                const score = colScores[catId];
+                const cell = document.getElementById(`${player}-${catId}-${col}`);
+                if (cell) {
+                    cell.classList.remove(
+                        'filled', 'struck', 'available', 'strikeable', 'potential-score',
+                        'last-ai-move', 'quality-weak', 'quality-solid', 'quality-top'
+                    );
+                    cell.innerHTML = '';
+
+                    if (score !== null) {
+                        if (score === -1) {
+                            cell.innerHTML = '✗';
+                            cell.classList.add('filled', 'struck');
+                        } else {
+                            cell.textContent = score;
+                            cell.classList.add('filled');
+                        }
+                    }
+                }
+            });
+
+            const totals = calculateColumnTotals(colScores);
+            document.getElementById(`${player}-upperTotal-${col}`).textContent = totals.upperTotal;
+            document.getElementById(`${player}-bonus-${col}`).textContent = totals.bonus;
+            document.getElementById(`${player}-upperGrandTotal-${col}`).textContent = totals.upperGrandTotal;
+            document.getElementById(`${player}-lowerTotal-${col}`).textContent = totals.lowerTotal;
+            document.getElementById(`${player}-grandTotal-${col}`).textContent = totals.grandTotal;
+        }
+    });
+
+    if (state.lastAiMove) {
+        const lastCell = document.getElementById(`computer-${state.lastAiMove.category}-${state.lastAiMove.column}`);
+        if (lastCell) lastCell.classList.add('last-ai-move');
+    }
+}
+
+export function highlightAvailableCells() {
+    if (state.currentPlayer !== 'player' || state.gamePhase === 'beforeRoll' || state.gamePhase === 'rolling') return;
+
+    const isFinalScoring = state.gamePhase === 'scoring';
+    const useTacticalColors = Boolean(state.settings ? state.settings.tacticalPreview : globalSettings.tacticalPreview);
+    const rollNumber = isFinalScoring ? 3 : Math.max(1, 3 - state.rollsLeft);
+    const qualities = useTacticalColors
+        ? evaluatePlayerMoveQualities(state.scores.player, state.dice, state.hasRolledMoreThanOnce ? Math.max(2, rollNumber) : 1)
+        : {};
+
+    const processColumn = (colNum, diceToUse, allowScoring) => {
+        if (!diceToUse || diceToUse.length !== 5) return;
+
+        const col = `col${colNum}`;
+        const order = (colNum === 3) ? [...TOP_DOWN_ORDER].reverse() : TOP_DOWN_ORDER;
+
+        for (const catId of order) {
+            const cell = document.getElementById(`player-${catId}-${col}`);
+            if (state.scores.player[col][catId] !== null) continue;
+
+            const isSequentiallyAvailable = (colNum === 1 || colNum === 4) ||
+                (colNum === 2 && (TOP_DOWN_ORDER.indexOf(catId) === 0 || state.scores.player[col][TOP_DOWN_ORDER[TOP_DOWN_ORDER.indexOf(catId) - 1]] !== null)) ||
+                (colNum === 3 && (order.indexOf(catId) === 0 || state.scores.player[col][order[order.indexOf(catId) - 1]] !== null));
+
+            if (isSequentiallyAvailable) {
+                const score = calculateScore(catId, diceToUse);
+                const qualityTier = qualities[`${col}:${catId}`];
+                if (allowScoring) {
+                    if (isFinalScoring) {
+                        if (score > 0) {
+                            cell.innerHTML = score;
+                            cell.classList.add('available');
+                            if (useTacticalColors && qualityTier) cell.classList.add(`quality-${qualityTier}`);
+                        } else {
+                            cell.innerHTML = '✗';
+                            cell.classList.add('available', 'strikeable');
+                        }
+                    } else if (score > 0) {
+                        cell.textContent = score;
+                        cell.classList.add('available', 'potential-score');
+                        if (useTacticalColors && qualityTier) cell.classList.add(`quality-${qualityTier}`);
+                    }
+                } else if (isFinalScoring) {
+                    cell.innerHTML = '✗';
+                    cell.classList.add('available', 'strikeable');
+                }
+            }
+            if ((colNum === 2 || colNum === 3) && isSequentiallyAvailable) break;
+        }
+    };
+
+    [1, 2, 3].forEach(colNum => processColumn(colNum, state.dice, true));
+    processColumn(4, state.firstRollDice, !state.hasRolledMoreThanOnce);
+}
+
+export function getFinalScoresHTML() {
+    let playerFinalTotal = 0;
+    let computerFinalTotal = 0;
+    const playerTotals = [];
+    const computerTotals = [];
+
+    for (let i = 1; i <= 4; i++) {
+        const col = `col${i}`;
+        const multiplier = COLUMN_MULTIPLIERS[col];
+        const playerColTotal = calculateColumnTotals(state.scores.player[col]).grandTotal * multiplier;
+        playerTotals.push(playerColTotal);
+        playerFinalTotal += playerColTotal;
+
+        const computerColTotal = calculateColumnTotals(state.scores.computer[col]).grandTotal * multiplier;
+        computerTotals.push(computerColTotal);
+        computerFinalTotal += computerColTotal;
+    }
+
+    return `
+        <table class="w-full text-center">
+            <thead>
+                <tr>
+                    <th></th>
+                    <th class="p-2">${state.playerName.toUpperCase()}</th>
+                    <th class="p-2">${state.computerName.toUpperCase()}</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td class="text-left p-2">Spalte 1 (x1)</td><td>${playerTotals[0]}</td><td>${computerTotals[0]}</td></tr>
+                <tr><td class="text-left p-2">Spalte 2 (x2)</td><td>${playerTotals[1]}</td><td>${computerTotals[1]}</td></tr>
+                <tr><td class="text-left p-2">Spalte 3 (x2)</td><td>${playerTotals[2]}</td><td>${computerTotals[2]}</td></tr>
+                <tr><td class="text-left p-2">Spalte 4 (x3)</td><td>${playerTotals[3]}</td><td>${computerTotals[3]}</td></tr>
+                <tr class="text-lcars-orange text-2xl section-divider"><td class="text-left p-2">GESAMT</td><td>${playerFinalTotal}</td><td>${computerFinalTotal}</td></tr>
+            </tbody>
+        </table>
+    `;
+}
+
+export function updateScoreModal() {
+    dom.scoreModalContent.innerHTML = getFinalScoresHTML();
+}
+
+export function triggerConfetti(element) {
+    if (!element) return;
+    const rect = element.getBoundingClientRect();
+    const colors = ['#FF9900', '#6699FF', '#CC99FF', '#FFCC99'];
+    for (let i = 0; i < 50; i++) {
+        const confetti = document.createElement('div');
+        confetti.className = 'confetti';
+        document.body.appendChild(confetti);
+        confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        confetti.style.left = rect.left + rect.width / 2 + 'px';
+        confetti.style.top = rect.top + rect.height / 2 + 'px';
+        const angle = Math.random() * Math.PI * 2;
+        const velocity = Math.random() * 50 + 50;
+        const x = Math.cos(angle) * velocity;
+        const y = Math.sin(angle) * velocity - 50;
+        confetti.style.transition = 'transform 1s ease-out, opacity 1s ease-out';
+        confetti.style.opacity = 1;
+        setTimeout(() => {
+            confetti.style.transform = `translate(${x}px, ${y + 100}px) rotate(360deg)`;
+            confetti.style.opacity = 0;
+        }, 10);
+        setTimeout(() => { confetti.remove(); }, 1010);
+    }
+}
+
+export async function takeScreenshot(filename) {
+    if (typeof html2canvas === 'undefined') return;
+    try {
+        const canvas = await html2canvas(document.body, {
+            backgroundColor: '#000000',
+            width: window.innerWidth,
+            height: window.innerHeight
+        });
+        const link = document.createElement('a');
+        link.download = filename;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+    } catch (error) {
+        console.error('Screenshot failed:', error);
+    }
+}

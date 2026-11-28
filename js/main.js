@@ -1,0 +1,663 @@
+import { TOP_DOWN_ORDER, COLUMN_MULTIPLIERS } from './constants.js';
+import { globalSettings, state, setState, applyStoredSettings, createInitialState } from './state.js';
+import { calculateScore } from './scoring.js';
+import { KniffelAI, findAvailableFieldToStrike } from './ai.js';
+import {
+    saveSettings, loadSettings, saveGameState, loadGameState, clearGameState
+} from './storage.js';
+import {
+    initAudio, setMuted, playConfirmBeep, playComputerVoice,
+    playWarpSound, playRollStart, playRollStop, stopComputerChatterAndBeep
+} from './audio.js';
+import {
+    dom, buildScoreboard, render, getFinalScoresHTML,
+    updateScoreModal, triggerConfetti, takeScreenshot
+} from './ui.js';
+
+const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+const TOTAL_TURNS = TOP_DOWN_ORDER.length * 4 * 2; // 52 Runden × 2 Spieler = 104 Einzelzüge
+
+let selectedStartPlayer = 'player';
+
+// --- SETUP & RESUME ---
+function refreshResumeBanner() {
+    const saved = loadGameState();
+    if (saved) {
+        const round = saved.turn || 1;
+        dom.resumeGameInfo.textContent = `${saved.playerName} vs. ${saved.computerName} · Runde ${round}/52`;
+        dom.resumeGameContainer.classList.remove('hidden');
+        if (saved.playerName) {
+            dom.playerNameInput.value = saved.playerName;
+        }
+    } else {
+        dom.resumeGameContainer.classList.add('hidden');
+    }
+}
+
+async function resumeSavedGame() {
+    const saved = loadGameState();
+    if (!saved) return;
+
+    await initAudio();
+    saved.settings = { ...globalSettings };
+    saved.turnId = (saved.turnId || 1) + 1;
+
+    if (saved.turnsPlayed === undefined) {
+        saved.turnsPlayed = Math.max(0, ((saved.turn || 1) - 1) * 2 + (saved.currentPlayer === 'computer' ? 1 : 0));
+    }
+
+    if (saved.currentPlayer === 'player' && saved.gamePhase === 'rolling') {
+        saved.gamePhase = saved.rollsLeft === 0
+            ? 'scoring'
+            : (saved.dice && saved.dice.some(d => d > 0) ? 'afterRoll' : 'beforeRoll');
+    }
+
+    setState(saved);
+    dom.setupScreen.classList.add('hidden');
+    dom.setupScreen.style.opacity = 1;
+    dom.gameContainer.classList.remove('hidden');
+    buildScoreboard();
+
+    if (state.currentPlayer === 'computer') {
+        state.rollsLeft = 3;
+        state.kept = [false, false, false, false, false];
+        state.dice = [0, 0, 0, 0, 0];
+        state.gamePhase = 'beforeRoll';
+        computerTurn();
+    } else {
+        render();
+    }
+}
+
+function resetGameToSetup() {
+    if (state && state.turnId) {
+        state.turnId++; // Laufende KI-Züge abbrechen
+    }
+    clearGameState();
+    dom.settingsModal.classList.add('hidden');
+    dom.gameOverModal.classList.add('hidden');
+    dom.gameContainer.classList.add('hidden');
+    dom.boardingTextContainer.innerHTML = '';
+    dom.setupScreen.style.opacity = 1;
+    dom.setupScreen.classList.remove('hidden');
+    refreshResumeBanner();
+}
+
+// --- BOARDING & GAME INIT ---
+async function playBoardingSequence(playerName, startChoice) {
+    dom.setupScreen.style.opacity = 0;
+    await sleep(500);
+    dom.setupScreen.classList.add('hidden');
+    dom.boardingScreen.style.opacity = '';
+    dom.boardingScreen.classList.add('active');
+    playConfirmBeep('C5', '8n');
+
+    const lines = [
+        'INITIALISIERE WARPKERN...',
+        'SYNCHRONISIERE TRIFFEL-MATRIX...',
+        'KALIBRIERE WAHRSCHEINLICHKEITS-ANTRIEBE...',
+        `WILLKOMMEN AUF DER BRÜCKE, CAPTAIN ${playerName.toUpperCase()}`
+    ];
+
+    for (const line of lines) {
+        const p = document.createElement('p');
+        p.className = 'boarding-text';
+        p.textContent = line;
+        dom.boardingTextContainer.innerHTML = '';
+        dom.boardingTextContainer.appendChild(p);
+        playComputerVoice('C2', '1n');
+        await sleep(100);
+        p.style.opacity = 1;
+        await sleep(1500);
+    }
+
+    playWarpSound();
+    await sleep(500);
+    dom.boardingScreen.style.opacity = 0;
+    await sleep(500);
+    dom.boardingScreen.classList.remove('active');
+    dom.boardingScreen.style.opacity = '';
+    initGame(playerName, startChoice);
+}
+
+function initGame(playerName, startChoice = 'player') {
+    clearGameState();
+    setState(createInitialState(playerName, startChoice));
+    dom.gameContainer.classList.remove('hidden');
+    buildScoreboard();
+    startTurn();
+}
+
+// --- TURN & DICE LOGIC ---
+function startTurn() {
+    if ((state.turnsPlayed || 0) >= TOTAL_TURNS) {
+        gameOver();
+        return;
+    }
+
+    state.rollsLeft = 3;
+    state.kept = [false, false, false, false, false];
+    state.dice = [0, 0, 0, 0, 0];
+    state.firstRollDice = [];
+    state.hasRolledMoreThanOnce = false;
+    state.gamePhase = 'beforeRoll';
+    state.undoUsedThisTurn = false;
+
+    saveGameState(state);
+
+    if (state.currentPlayer === 'computer') {
+        computerTurn();
+    } else {
+        render();
+    }
+}
+
+async function animateAndRollDice(diceToRollCount) {
+    const rollDuration = 1200;
+    playRollStart(diceToRollCount);
+    state.gamePhase = 'rolling';
+
+    dom.diceElements.forEach((die, index) => {
+        if (!state.kept[index]) {
+            die.style.animationDelay = `${Math.random() * 0.2}s`;
+        }
+    });
+    render();
+
+    await sleep(rollDuration);
+    playRollStop(diceToRollCount);
+
+    dom.diceElements.forEach((die, index) => {
+        if (!state.kept[index]) {
+            state.dice[index] = Math.floor(Math.random() * 6) + 1;
+        }
+        die.style.animationDelay = '';
+    });
+}
+
+async function rollDice() {
+    if (state.rollsLeft <= 0 || state.currentPlayer !== 'player' || state.gamePhase === 'rolling') return;
+
+    const diceToRollCount = state.kept.filter(k => !k).length;
+    if (diceToRollCount === 0 && state.rollsLeft > 0) {
+        state.rollsLeft = 0;
+        state.gamePhase = 'scoring';
+        saveGameState(state);
+        render();
+        return;
+    }
+
+    if (state.rollsLeft < 3) {
+        state.hasRolledMoreThanOnce = true;
+    }
+    state.rollsLeft--;
+    await animateAndRollDice(diceToRollCount);
+
+    if (state.settings.logGame) {
+        state.gameLog.push({
+            type: 'roll',
+            player: 'player',
+            dice: state.dice.slice(),
+            kept: state.kept.slice(),
+            turn: state.turn,
+            rollsLeft: state.rollsLeft,
+            timestamp: Date.now()
+        });
+    }
+
+    if (state.rollsLeft === 2) {
+        state.firstRollDice = [...state.dice];
+    }
+
+    state.gamePhase = state.rollsLeft === 0 ? 'scoring' : 'afterRoll';
+    saveGameState(state);
+    render();
+
+    if (state.settings.screenshots) {
+        await takeScreenshot(`triffel_zug_${state.turn}_wurf_${3 - state.rollsLeft}.png`);
+    }
+}
+
+function toggleKeep(index) {
+    if (state.currentPlayer !== 'player' || state.rollsLeft === 0 || state.gamePhase === 'scoring') return;
+    if (state.dice[index] === 0 || state.gamePhase === 'rolling') return;
+
+    state.kept[index] = !state.kept[index];
+    saveGameState(state);
+    render();
+}
+
+async function selectScore(category, column) {
+    state.lastPlayerState = JSON.parse(JSON.stringify(state));
+
+    const cell = document.getElementById(`player-${category}-${column}`);
+    const isStrike = cell.classList.contains('strikeable');
+    const diceToUse = (column === 'col4' && !state.hasRolledMoreThanOnce) ? state.firstRollDice : state.dice;
+    const score = isStrike ? -1 : calculateScore(category, diceToUse);
+
+    if (score === 0 && !isStrike) return;
+
+    state.scores.player[column][category] = score;
+    if (category === 'kniffel' && score === 50) {
+        triggerConfetti(cell);
+    }
+
+    if (state.settings.logGame) {
+        state.gameLog.push({
+            type: isStrike ? 'strike' : 'entry',
+            player: 'player',
+            category,
+            column,
+            score,
+            dice: diceToUse.slice(),
+            turn: state.turn,
+            rollsLeft: state.rollsLeft,
+            timestamp: Date.now()
+        });
+    }
+
+    if (state.settings.screenshots) {
+        await takeScreenshot(`triffel_zug_${state.turn}_eintrag_${category}.png`);
+    }
+    endTurn();
+}
+
+function endTurn() {
+    state.turnsPlayed = (state.turnsPlayed || 0) + 1;
+    state.turn = Math.floor(state.turnsPlayed / 2) + 1;
+    state.currentPlayer = state.currentPlayer === 'player' ? 'computer' : 'player';
+    startTurn();
+}
+
+// --- COMPUTER TURN ---
+async function executeComputerMove(move, turnId = null) {
+    if (turnId !== null && turnId !== state.turnId - 1) return;
+
+    stopComputerChatterAndBeep();
+
+    const score = move.type === 'STREICHEN' ? -1 : calculateScore(move.category, state.dice);
+    state.scores.computer[move.column][move.category] = score;
+    state.lastAiMove = { category: move.category, column: move.column };
+
+    if (state.settings.logGame) {
+        state.gameLog.push({
+            type: move.type === 'STREICHEN' ? 'strike' : 'entry',
+            player: 'computer',
+            category: move.category,
+            column: move.column,
+            score,
+            dice: state.dice.slice(),
+            turn: state.turn,
+            rollsLeft: state.rollsLeft,
+            timestamp: Date.now()
+        });
+    }
+
+    const chosenCell = document.getElementById(`computer-${move.category}-${move.column}`);
+    if (chosenCell) {
+        chosenCell.style.transition = 'background-color 0.2s';
+        chosenCell.style.backgroundColor = 'var(--lcars-orange)';
+        await sleep(Math.min(state.settings.aiDelayLong, 1500));
+        chosenCell.style.backgroundColor = '';
+    }
+    endTurn();
+}
+
+async function computerTurn() {
+    const turnId = state.turnId++;
+    const kiPlayer = new KniffelAI(state.scores.computer);
+
+    let rollsRemaining = 3;
+    let currentDice = [];
+
+    state.rollsLeft = rollsRemaining;
+    state.dice = [0, 0, 0, 0, 0];
+    state.kept = [false, false, false, false, false];
+    state.hasRolledMoreThanOnce = false;
+    render();
+
+    if (turnId !== state.turnId - 1) return;
+
+    await sleep(state.settings.aiDelayShort);
+    if (turnId !== state.turnId - 1) return;
+
+    // ERSTER WURF
+    await animateAndRollDice(5);
+    if (turnId !== state.turnId - 1) return;
+
+    state.gamePhase = 'afterRoll';
+    currentDice = [...state.dice];
+    state.firstRollDice = [...state.dice];
+    rollsRemaining--;
+    state.rollsLeft = rollsRemaining;
+    render();
+
+    if (state.settings.logGame) {
+        state.gameLog.push({
+            type: 'roll',
+            player: 'computer',
+            dice: state.dice.slice(),
+            kept: state.kept.slice(),
+            turn: state.turn,
+            rollsLeft: state.rollsLeft,
+            timestamp: Date.now()
+        });
+    }
+
+    await sleep(state.settings.aiDelayMedium);
+
+    while (rollsRemaining > 0) {
+        if (turnId !== state.turnId - 1) return;
+
+        kiPlayer.scorecard = state.scores.computer;
+        const rollNumber = 3 - rollsRemaining;
+        const decision = kiPlayer.getBestAction(currentDice, rollNumber);
+
+        if (decision.action === 'Eintragen' && decision.details) {
+            await executeComputerMove({
+                type: 'EINTRAGEN',
+                category: decision.details.category,
+                column: decision.details.column
+            }, turnId);
+            return;
+        } else if (decision.action === 'Streichen' && decision.details) {
+            await executeComputerMove({
+                type: 'STREICHEN',
+                category: decision.details.category,
+                column: decision.details.column
+            }, turnId);
+            return;
+        } else if (decision.action === 'Weiterwürfeln' && decision.details) {
+            state.kept = decision.details;
+            render();
+
+            await sleep(state.settings.aiDelayShort);
+            if (turnId !== state.turnId - 1) return;
+
+            const diceToRollCount = state.kept.filter(k => !k).length;
+            if (diceToRollCount === 0) {
+                rollsRemaining = 0;
+                state.rollsLeft = 0;
+                break;
+            }
+
+            rollsRemaining--;
+            state.rollsLeft = rollsRemaining;
+            state.hasRolledMoreThanOnce = true;
+
+            await animateAndRollDice(diceToRollCount);
+            if (turnId !== state.turnId - 1) return;
+
+            state.gamePhase = 'afterRoll';
+            currentDice = [...state.dice];
+            render();
+
+            if (state.settings.logGame) {
+                state.gameLog.push({
+                    type: 'roll',
+                    player: 'computer',
+                    dice: state.dice.slice(),
+                    kept: state.kept.slice(),
+                    turn: state.turn,
+                    rollsLeft: state.rollsLeft,
+                    timestamp: Date.now()
+                });
+            }
+
+            await sleep(state.settings.aiDelayMedium);
+        } else {
+            rollsRemaining = 0;
+            break;
+        }
+    }
+
+    if (turnId !== state.turnId - 1) return;
+
+    kiPlayer.scorecard = state.scores.computer;
+    const finalDecision = kiPlayer.getBestAction(currentDice, 3);
+
+    if (finalDecision.action === 'Eintragen' && finalDecision.details) {
+        await executeComputerMove({
+            type: 'EINTRAGEN',
+            category: finalDecision.details.category,
+            column: finalDecision.details.column
+        }, turnId);
+    } else if (finalDecision.action === 'Streichen' && finalDecision.details) {
+        await executeComputerMove({
+            type: 'STREICHEN',
+            category: finalDecision.details.category,
+            column: finalDecision.details.column
+        }, turnId);
+    } else {
+        const fallbackField = findAvailableFieldToStrike(state.scores.computer, kiPlayer);
+        if (fallbackField) {
+            await executeComputerMove({
+                type: 'STREICHEN',
+                category: fallbackField.category,
+                column: fallbackField.column
+            }, turnId);
+        } else {
+            endTurn();
+        }
+    }
+}
+
+// --- GAME OVER ---
+async function gameOver() {
+    state.gamePhase = 'gameOver';
+    clearGameState();
+    dom.missionAnalysisModal.classList.remove('hidden');
+
+    const lines = [
+        'MISSIONSDATEN WERDEN ANALYSIERT...',
+        'BERECHNE EFFIZIENZ-MATRIX...',
+        'WAHRSCHEINLICHKEITS-PROTOKOLLE WERDEN ABGESCHLOSSEN...',
+        'FINALE AUSWERTUNG VERFÜGBAR.'
+    ];
+
+    dom.missionAnalysisTextContainer.innerHTML = '';
+    for (const line of lines) {
+        const p = document.createElement('p');
+        p.className = 'boarding-text';
+        p.textContent = line;
+        dom.missionAnalysisTextContainer.appendChild(p);
+        playComputerVoice('C2', '8n');
+        await sleep(100);
+        p.style.opacity = 1;
+        await sleep(1000);
+    }
+
+    await sleep(500);
+    dom.missionAnalysisModal.classList.add('hidden');
+
+    dom.finalScoresTable.innerHTML = getFinalScoresHTML();
+    let playerScore = 0;
+    let computerScore = 0;
+    for (let i = 1; i <= 4; i++) {
+        playerScore += (parseInt(document.getElementById(`player-grandTotal-col${i}`).textContent, 10) || 0) * COLUMN_MULTIPLIERS[`col${i}`];
+        computerScore += (parseInt(document.getElementById(`computer-grandTotal-col${i}`).textContent, 10) || 0) * COLUMN_MULTIPLIERS[`col${i}`];
+    }
+
+    if (playerScore > computerScore) {
+        dom.winnerInfo.textContent = `${state.playerName.toUpperCase()} HAT GEWONNEN!`;
+    } else if (computerScore > playerScore) {
+        dom.winnerInfo.textContent = `${state.computerName.toUpperCase()} HAT GEWONNEN!`;
+    } else {
+        dom.winnerInfo.textContent = 'UNENTSCHIEDEN!';
+    }
+    dom.gameOverModal.classList.remove('hidden');
+
+    const buttonRow = document.createElement('div');
+    buttonRow.className = 'flex flex-row justify-between items-center gap-4 mt-6';
+
+    let logDownload = document.getElementById('log-download-link');
+    if (logDownload) logDownload.remove();
+
+    if (state.settings.logGame && state.gameLog && state.gameLog.length > 0) {
+        const csvHeader = Object.keys(state.gameLog[0]).join(';');
+        const csvRows = state.gameLog.map(entry =>
+            Object.values(entry).map(v =>
+                typeof v === 'string' && v.includes(';') ? `"${v.replace(/"/g, '""')}"` : v
+            ).join(';')
+        );
+        const csvContent = [csvHeader, ...csvRows].join('\r\n');
+        const blob = new Blob([csvContent], { type: 'text/csv' });
+        const url = URL.createObjectURL(blob);
+
+        logDownload = document.createElement('a');
+        logDownload.id = 'log-download-link';
+        logDownload.className = 'lcars-button';
+        logDownload.textContent = 'Download Protokoll';
+        logDownload.href = url;
+        logDownload.download = `triffel_log_${Date.now()}.csv`;
+        buttonRow.appendChild(logDownload);
+    }
+
+    dom.newGameButton.classList.add('ml-auto');
+    buttonRow.appendChild(dom.newGameButton);
+
+    const modalContent = dom.gameOverModal.querySelector('.modal-content');
+    const oldButtonRow = modalContent.querySelector('.flex.flex-row');
+    if (oldButtonRow) oldButtonRow.remove();
+    modalContent.appendChild(buttonRow);
+}
+
+// --- SETTINGS & EVENT LISTENERS ---
+function syncSettingsUI() {
+    dom.soundToggle.checked = globalSettings.sound;
+    dom.screenshotToggle.checked = globalSettings.screenshots;
+    dom.logToggle.checked = globalSettings.logGame;
+    dom.tacticalPreviewToggle.checked = globalSettings.tacticalPreview;
+
+    dom.delayShortSlider.value = globalSettings.aiDelayShort;
+    dom.delayMediumSlider.value = globalSettings.aiDelayMedium;
+    dom.delayLongSlider.value = globalSettings.aiDelayLong;
+    dom.delayShortValue.textContent = (globalSettings.aiDelayShort / 1000).toFixed(1) + 's';
+    dom.delayMediumValue.textContent = (globalSettings.aiDelayMedium / 1000).toFixed(1) + 's';
+    dom.delayLongValue.textContent = (globalSettings.aiDelayLong / 1000).toFixed(1) + 's';
+}
+
+function persistSettings() {
+    saveSettings(globalSettings);
+    if (state && state.settings) {
+        state.settings = { ...globalSettings };
+        saveGameState(state);
+    }
+}
+
+function bindSettings() {
+    applyStoredSettings(loadSettings());
+    syncSettingsUI();
+
+    dom.delayShortSlider.addEventListener('input', (e) => {
+        globalSettings.aiDelayShort = parseInt(e.target.value, 10);
+        dom.delayShortValue.textContent = (globalSettings.aiDelayShort / 1000).toFixed(1) + 's';
+        persistSettings();
+    });
+
+    dom.delayMediumSlider.addEventListener('input', (e) => {
+        globalSettings.aiDelayMedium = parseInt(e.target.value, 10);
+        dom.delayMediumValue.textContent = (globalSettings.aiDelayMedium / 1000).toFixed(1) + 's';
+        persistSettings();
+    });
+
+    dom.delayLongSlider.addEventListener('input', (e) => {
+        globalSettings.aiDelayLong = parseInt(e.target.value, 10);
+        dom.delayLongValue.textContent = (globalSettings.aiDelayLong / 1000).toFixed(1) + 's';
+        persistSettings();
+    });
+
+    dom.soundToggle.addEventListener('change', (e) => {
+        globalSettings.sound = e.target.checked;
+        setMuted(!globalSettings.sound);
+        persistSettings();
+    });
+
+    dom.screenshotToggle.addEventListener('change', (e) => {
+        globalSettings.screenshots = e.target.checked;
+        persistSettings();
+    });
+
+    dom.logToggle.addEventListener('change', (e) => {
+        globalSettings.logGame = e.target.checked;
+        persistSettings();
+    });
+
+    dom.tacticalPreviewToggle.addEventListener('change', (e) => {
+        globalSettings.tacticalPreview = e.target.checked;
+        persistSettings();
+        if (state && state.scores) render();
+    });
+
+    dom.resetGameButton.addEventListener('click', () => {
+        resetGameToSetup();
+    });
+}
+
+function bindEvents() {
+    dom.startPlayerButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+            selectedStartPlayer = btn.dataset.start;
+            dom.startPlayerButtons.forEach(b => b.classList.toggle('active', b === btn));
+        });
+    });
+
+    dom.resumeGameButton.addEventListener('click', resumeSavedGame);
+
+    dom.startGameButton.addEventListener('click', async () => {
+        const playerName = dom.playerNameInput.value || 'Spieler 1';
+        await initAudio();
+        playBoardingSequence(playerName, selectedStartPlayer);
+    });
+
+    dom.rollButton.addEventListener('click', rollDice);
+    dom.helpButton.addEventListener('click', () => dom.helpModal.classList.remove('hidden'));
+    dom.closeHelpButton.addEventListener('click', () => dom.helpModal.classList.add('hidden'));
+
+    dom.showScoreButton.addEventListener('click', () => {
+        updateScoreModal();
+        dom.scoreModal.classList.remove('hidden');
+    });
+    dom.closeScoreButton.addEventListener('click', () => dom.scoreModal.classList.add('hidden'));
+
+    dom.settingsButton.addEventListener('click', () => dom.settingsModal.classList.remove('hidden'));
+    dom.settingsButtonSetup.addEventListener('click', () => dom.settingsModal.classList.remove('hidden'));
+    dom.closeSettingsButton.addEventListener('click', () => dom.settingsModal.classList.add('hidden'));
+
+    dom.diceElements.forEach(die => {
+        die.addEventListener('click', () => toggleKeep(parseInt(die.dataset.index, 10)));
+    });
+
+    dom.scoreboardBody.addEventListener('click', (e) => {
+        const cell = e.target.closest('.score-cell');
+        if (!cell || !cell.classList.contains('available')) return;
+        const { player, category, column } = cell.dataset;
+        if (player !== 'player') return;
+        selectScore(category, column);
+    });
+
+    dom.newGameButton.addEventListener('click', () => {
+        resetGameToSetup();
+    });
+
+    dom.undoButton.addEventListener('click', () => dom.undoModal.classList.remove('hidden'));
+
+    dom.undoYesButton.addEventListener('click', () => {
+        if (state.lastPlayerState && !state.undoUsedThisTurn) {
+            const nextTurnId = (state.turnId || 1) + 1;
+            const restored = JSON.parse(JSON.stringify(state.lastPlayerState));
+            restored.turnId = nextTurnId;
+            restored.undoUsedThisTurn = true;
+            setState(restored);
+            saveGameState(state);
+            render();
+        }
+        dom.undoModal.classList.add('hidden');
+    });
+
+    dom.undoNoButton.addEventListener('click', () => dom.undoModal.classList.add('hidden'));
+}
+
+bindSettings();
+bindEvents();
+refreshResumeBanner();
