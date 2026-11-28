@@ -227,18 +227,35 @@ export function showCommlinkMessage(opponentId, text, event = 'goodMove') {
     if (!dom.commlinkBar) return;
     const opp = getOpponentById(opponentId) || getOpponentByName(state.computerName);
     dom.commlinkBar.classList.remove('commlink-idle', 'commlink-triffel');
-    if (event === 'triffel') dom.commlinkBar.classList.add('commlink-triffel');
+    if (event === 'triffel' || event === 'playerTriffel') {
+        dom.commlinkBar.classList.add('commlink-triffel');
+    }
     dom.commlinkBar.innerHTML = `
-        ${createOpponentIconSVG(opp.id, 22)}
-        <span class="commlink-speaker">${opp.name.toUpperCase()}:</span>
-        <span class="commlink-text">„${text}“</span>`;
+        <span id="commlink-avatar" class="commlink-avatar">${createOpponentIconSVG(opp.id, 52)}</span>
+        <div class="commlink-bubble">
+            <div class="commlink-speaker">${opp.name.toUpperCase()}</div>
+            <div class="commlink-text">„${text}“</div>
+        </div>`;
+}
+
+export function setCommlinkSpeaking(isSpeaking) {
+    const avatar = document.getElementById('commlink-avatar');
+    if (avatar) {
+        avatar.classList.toggle('talking', Boolean(isSpeaking));
+    }
 }
 
 export function resetCommlinkBar() {
     if (!dom.commlinkBar) return;
     dom.commlinkBar.classList.remove('commlink-triffel');
     dom.commlinkBar.classList.add('commlink-idle');
-    dom.commlinkBar.innerHTML = '<span>COMMLINK BEREIT</span>';
+    const opp = (state.computerOpponentId && getOpponentById(state.computerOpponentId)) || getOpponentByName(state.computerName);
+    dom.commlinkBar.innerHTML = `
+        <span id="commlink-avatar" class="commlink-avatar" style="opacity:0.55">${createOpponentIconSVG(opp.id, 48)}</span>
+        <div class="commlink-bubble" style="border-color:#2b3344;">
+            <div class="commlink-speaker" style="color:#667085">${opp.name.toUpperCase()}</div>
+            <div class="commlink-text" style="color:#556070;font-style:normal">Commlink bereit ...</div>
+        </div>`;
 }
 
 let lastBridgeMood = null;

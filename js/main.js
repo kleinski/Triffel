@@ -14,7 +14,7 @@ import {
     dom, buildScoreboard, render, getFinalScoresHTML,
     updateScoreModal, triggerConfetti, takeScreenshot,
     initTribbleMascots, petTribble, triggerTribbleAlertPulse,
-    renderOpponentPicker, showCommlinkMessage, resetCommlinkBar
+    renderOpponentPicker, showCommlinkMessage, setCommlinkSpeaking, resetCommlinkBar
 } from './ui.js';
 import { getOpponentByName } from './opponents.js';
 import { triggerOpponentVoice } from './voices.js';
@@ -153,7 +153,7 @@ function initGame(playerName, startChoice = 'player', opponentChoice = 'random')
     dom.gameContainer.classList.remove('hidden');
     buildScoreboard();
     resetCommlinkBar();
-    triggerOpponentVoice(state.computerOpponentId, 'start', showCommlinkMessage);
+    triggerOpponentVoice(state.computerOpponentId, 'start', showCommlinkMessage, setCommlinkSpeaking);
     startTurn();
 }
 
@@ -275,10 +275,16 @@ async function selectScore(category, column) {
         triggerConfetti(cell);
         triggerTribbleSwarm(cell);
         playTribbleSwarmPurr();
-        triggerOpponentVoice(state.computerOpponentId, 'triffel', showCommlinkMessage);
+        triggerOpponentVoice(state.computerOpponentId, 'playerTriffel', showCommlinkMessage, setCommlinkSpeaking);
     } else if (isStrike) {
         playTribbleSqueak();
         triggerTribbleAlertPulse();
+        triggerOpponentVoice(state.computerOpponentId, 'playerStrike', showCommlinkMessage, setCommlinkSpeaking);
+    } else if (
+        ['largeStraight', 'Full House', 'fourOfAKind'].includes(category) ||
+        (column === 'col4' && score >= 18)
+    ) {
+        triggerOpponentVoice(state.computerOpponentId, 'playerGood', showCommlinkMessage, setCommlinkSpeaking);
     }
 
     if (state.settings.logGame) {
@@ -336,14 +342,15 @@ async function executeComputerMove(move, turnId = null) {
     if (move.category === 'kniffel' && score === 50) {
         triggerTribbleSwarm(chosenCell);
         playTribbleSwarmPurr();
-        triggerOpponentVoice(state.computerOpponentId, 'triffel', showCommlinkMessage);
+        triggerOpponentVoice(state.computerOpponentId, 'triffel', showCommlinkMessage, setCommlinkSpeaking);
     } else if (move.type === 'STREICHEN') {
-        triggerOpponentVoice(state.computerOpponentId, 'strike', showCommlinkMessage);
+        triggerOpponentVoice(state.computerOpponentId, 'strike', showCommlinkMessage, setCommlinkSpeaking);
     } else if (
-        ['largeStraight', 'Full House', 'fourOfAKind'].includes(move.category) ||
-        (move.column === 'col4' && score >= 18)
+        ['largeStraight', 'smallStraight', 'Full House', 'fourOfAKind'].includes(move.category) ||
+        score >= 15 ||
+        (move.column === 'col4' && score >= 12)
     ) {
-        triggerOpponentVoice(state.computerOpponentId, 'goodMove', showCommlinkMessage);
+        triggerOpponentVoice(state.computerOpponentId, 'goodMove', showCommlinkMessage, setCommlinkSpeaking);
     }
     if (chosenCell) {
         chosenCell.style.transition = 'background-color 0.2s';
@@ -551,10 +558,10 @@ async function gameOver() {
 
     if (playerScore > computerScore) {
         dom.winnerInfo.textContent = `${state.playerName.toUpperCase()} HAT GEWONNEN!`;
-        triggerOpponentVoice(state.computerOpponentId, 'lose', showCommlinkMessage);
+        triggerOpponentVoice(state.computerOpponentId, 'lose', showCommlinkMessage, setCommlinkSpeaking);
     } else if (computerScore > playerScore) {
         dom.winnerInfo.textContent = `${state.computerName.toUpperCase()} HAT GEWONNEN!`;
-        triggerOpponentVoice(state.computerOpponentId, 'win', showCommlinkMessage);
+        triggerOpponentVoice(state.computerOpponentId, 'win', showCommlinkMessage, setCommlinkSpeaking);
     } else {
         dom.winnerInfo.textContent = 'UNENTSCHIEDEN!';
     }

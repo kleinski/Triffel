@@ -44,7 +44,8 @@ Geordnete Aufgabenliste, priorisiert nach synergetischem Nutzen (erst saubere St
   - **Mittleres Level (★★☆, 1-Schritt-Lookahead & leichtes Rauschen, Ø ~1.430):** *Picard*, *Janeway*, *Sisko*
   - **Einfacheres Level (★☆☆, schlagbar aber fordernd, Ø ~1.240):** *Worf*, *Riker*, *Geordi*
 
-## 7. Gegner-Kommentare & optionale lokale Voice-Samples
-- [x] LCARS-Commlink-Leiste (`#commlink-bar`) mit fester Höhe und charaktertypischen Sprüchen für alle 9 Offiziere (`js/voices.js`) umgesetzt (Events: `start`, `triffel`, `goodMove`, `strike`, `win`, `lose`).
-- [x] Automatische Wiedergabe optionaler lokaler Samples aus `audio/voices/<gegner>/<event>.(mp3|ogg)` mit Fallback auf LCARS-Funk-Chirp (`playCommlinkChirp`).
-- [x] `audio/voices/` in `.gitignore` aufgenommen und Toggle „Gegner-Kommentare“ in den Einstellungen ergänzt.
+## 7. Gegner-Kommentare, Stil-A-Gesichter & Browser-Sprachsynthese
+- [x] Alle 9 Offiziere als detaillierte LCARS-Comic-Gesichter (Stil A) in `js/opponents.js` umgesetzt.
+- [x] Klassische LCARS-Sprechblase direkt neben dem animierten Gesicht des Gegners (feste Höhe gegen Layout-Sprünge).
+- [x] Textdatei-basierte Sprüche (`audio/voices/<gegner>/<event>01.txt`, `02.txt`, ...) + Browser-Sprachsynthese (`window.speechSynthesis`) mit charaktertypischem Pitch/Tempo — exakt derselbe Text wird gesprochen und angezeigt.
+- [x] Reaktionen sowohl auf Gegner-Züge (`start`, `triffel`, `goodMove`, `strike`, `win`, `lose`) als auch auf Spieler-Züge (`playerTriffel`, `playerGood`, `playerStrike`).

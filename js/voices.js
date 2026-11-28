@@ -1,150 +1,244 @@
 import { globalSettings } from './state.js';
+import { getOpponentById } from './opponents.js';
 import { playCommlinkChirp } from './audio.js';
 
-export const VOICE_EVENTS = ['start', 'triffel', 'goodMove', 'strike', 'win', 'lose'];
+export const VOICE_EVENTS = [
+    'start', 'triffel', 'goodMove', 'strike',
+    'playerTriffel', 'playerGood', 'playerStrike',
+    'win', 'lose'
+];
 
-export const VOICE_LINES = {
+export const DEFAULT_VOICE_LINES = {
     data: {
-        start:    ['Alle Wahrscheinlichkeits-Matrizen sind kalibriert.', 'Ich bin bereit für eine statistisch aufschlussreiche Partie.'],
-        triffel:  ['Ein Triffel! Die Wahrscheinlichkeit lag bei unter 0,1 Prozent.', 'Faszinierende statistische Anomalie: fünf identische Werte.'],
-        goodMove: ['Ein mathematisch optimales Ergebnis.', 'Die Berechnungen bestätigen diesen Zug.'],
-        strike:   ['Ein unvermeidlicher Verlust gemäß Spieltheorie.', 'Suboptimal. Ich protokolliere dieses Streichen.'],
-        win:      ['Mein positronisches Netz war heute im Vorteil, Captain.', 'Ein erwartungsgemäßes Endergebnis.'],
-        lose:     ['Faszinierend. Ihre Intuition hat meine Berechnungen übertroffen.', 'Ich werde meine Heuristiken überarbeiten müssen, Captain.']
+        start:         ['Alle Wahrscheinlichkeits-Matrizen sind kalibriert.', 'Ich bin bereit für eine statistisch aufschlussreiche Partie.'],
+        triffel:       ['Ein Triffel! Die Wahrscheinlichkeit lag bei unter 0,1 Prozent.'],
+        goodMove:      ['Ein mathematisch optimales Ergebnis.', 'Die Berechnungen bestätigen diesen Zug.'],
+        strike:        ['Ein unvermeidlicher Verlust gemäß Spieltheorie.'],
+        playerTriffel: ['Bemerkenswert, Captain! Ein Triffel mit minimaler Wahrscheinlichkeit.'],
+        playerGood:    ['Ein statistisch hervorragender Zug, Captain.'],
+        playerStrike:  ['Statistisch gesehen verschlechtert dies Ihre Siegchancen, Captain.'],
+        win:           ['Mein positronisches Netz war heute im Vorteil, Captain.'],
+        lose:          ['Faszinierend. Ihre Intuition hat meine Berechnungen übertroffen.']
     },
     spock: {
-        start:    ['Möge die Logik mit Ihnen sein, Captain.', 'Beginnen wir. Emotionales Würfeln ist nicht ratsam.'],
-        triffel:  ['Faszinierend. Fünf identische Würfel.', 'Bemerkenswert unwahrscheinlich – und doch logisch möglich.'],
-        goodMove: ['Höchst logisch.', 'Ein effizientes Resultat.'],
-        strike:   ['Unlogisch, aber unter diesen Umständen unvermeidbar.', 'Ein kalkuliertes Opfer.'],
-        win:      ['Die Logik hat sich erwartungsgemäß durchgesetzt.', 'Lebe lang und in Frieden – bis zur Revanche.'],
-        lose:     ['Faszinierend. Eine bemerkenswert kluge Strategie, Captain.', 'Ich gratuliere. Ihr Spiel war erstaunlich logisch.']
+        start:         ['Möge die Logik mit Ihnen sein, Captain.'],
+        triffel:       ['Faszinierend. Fünf identische Würfel.'],
+        goodMove:      ['Höchst logisch.', 'Ein effizientes Resultat.'],
+        strike:        ['Unlogisch, aber unter diesen Umständen unvermeidbar.'],
+        playerTriffel: ['Faszinierend. Ein äußerst unwahrscheinlicher Erfolg, Captain.'],
+        playerGood:    ['Eine logische und effektive Entscheidung, Captain.'],
+        playerStrike:  ['Bedauerlich, aber taktisch nicht ungewöhnlich.'],
+        win:           ['Die Logik hat sich erwartungsgemäß durchgesetzt.'],
+        lose:          ['Faszinierend. Eine bemerkenswert kluge Strategie, Captain.']
     },
     seven: {
-        start:    ['Widerstand ist zwecklos. Beginnen Sie.', 'Ihre Chancen auf Effizienz werden nun bewertet.'],
-        triffel:  ['Perfektion. Ein Triffel wurde assimiliert.', 'Maximale Effizienz erreicht.'],
-        goodMove: ['Akzeptabel. Effizienz steigt.', 'Dieser Wurf dient der Perfektion.'],
-        strike:   ['Irrelevant. Die übrigen Spalten kompensieren dies.', 'Ineffizienter Wurf. Wird gestrichen.'],
-        win:      ['Ihre Strategie wurde assimiliert. Ich gewinne.', 'Überlegenheit bestätigt.'],
-        lose:     ['Unerwartet. Sie haben sich als anpassungsfähig erwiesen.', 'Ihre Taktik war ... effizient.']
+        start:         ['Widerstand ist zwecklos. Beginnen Sie.'],
+        triffel:       ['Perfektion. Ein Triffel wurde assimiliert.'],
+        goodMove:      ['Akzeptabel. Effizienz steigt.'],
+        strike:        ['Irrelevant. Die übrigen Spalten kompensieren dies.'],
+        playerTriffel: ['Unerwartete Effizienz. Beeindruckend.'],
+        playerGood:    ['Ihre Strategie nähert sich der Effizienz.'],
+        playerStrike:  ['Ineffizient. Ihr Verlust ist mein Vorteil.'],
+        win:           ['Ihre Strategie wurde assimiliert. Ich gewinne.'],
+        lose:          ['Unerwartet. Sie haben sich als anpassungsfähig erwiesen.']
     },
     picard: {
-        start:    ['Machen Sie es so, Captain!', 'Auf eine faire und taktische Partie. Energie!'],
-        triffel:  ['Ausgezeichnet! Ein Triffel auf der Brücke!', 'Tee, Earl Grey, heiß – und fünf Gleiche!'],
-        goodMove: ['Sehr schön. Kurs halten!', 'Ein souveräner Zug.'],
-        strike:   ['Manchmal tut man alles richtig und verliert trotzdem ein Feld.', 'Ein taktischer Rückzug – mehr nicht.'],
-        win:      ['Ein ehrenvoller Sieg. Revanche gefällig?', 'Exzellente Partie, Captain.'],
-        lose:     ['Meisterhaft gespielt, Captain. Meinen Glückwunsch!', 'Sie haben heute das bessere Kommando geführt.']
+        start:         ['Machen Sie es so, Captain! Energie!'],
+        triffel:       ['Ausgezeichnet! Tee, Earl Grey, heiß – und fünf Gleiche!'],
+        goodMove:      ['Sehr schön. Kurs halten!'],
+        strike:        ['Manchmal tut man alles richtig und verliert trotzdem ein Feld.'],
+        playerTriffel: ['Brillant, Captain! Ein Triffel der Extraklasse!'],
+        playerGood:    ['Ausgezeichnet gespielt, Captain.'],
+        playerStrike:  ['Kopf hoch, Captain – die Mission ist noch nicht vorbei.'],
+        win:           ['Ein ehrenvoller Sieg. Revanche gefällig?'],
+        lose:          ['Meisterhaft gespielt, Captain. Meinen Glückwunsch!']
     },
     janeway: {
-        start:    ['Erst Kaffee, dann Triffel. Legen wir los!', 'Setzen Sie Kurs auf die höchste Punktzahl.'],
-        triffel:  ['Das nenne ich einen Durchbruch – Triffel!', 'Volle Kraft voraus! Fünf Gleiche!'],
-        goodMove: ['Ganz nach meinem Geschmack.', 'Ein starker Kurs!'],
-        strike:   ['Kein Grund zur Panik, wir improvisieren.', 'Streichen wir das und schauen nach vorn.'],
-        win:      ['Mission erfüllt! Kaffee für die ganze Brücke.', 'Im Delta-Quadranten lernt man, Risiken abzuwägen.'],
-        lose:     ['Respekt, Captain – da konnte selbst mein Kaffee nicht helfen.', 'Gut gespielt! Nächstes Mal nehme ich die Revanche.']
+        start:         ['Erst Kaffee, dann Triffel. Legen wir los!'],
+        triffel:       ['Das nenne ich einen Durchbruch – Triffel!'],
+        goodMove:      ['Ganz nach meinem Geschmack.'],
+        strike:        ['Kein Grund zur Panik, wir improvisieren.'],
+        playerTriffel: ['Alle Achtung, Captain – was für ein Triffel!'],
+        playerGood:    ['Starker Zug! Da muss ich mich anstrengen.'],
+        playerStrike:  ['Autsch – aber im Delta-Quadranten steckt man sowas weg.'],
+        win:           ['Mission erfüllt! Kaffee für die ganze Brücke.'],
+        lose:          ['Respekt, Captain – da konnte selbst mein Kaffee nicht helfen.']
     },
     sisko: {
-        start:    ['Willkommen auf Deep Space Nine. Zeigen Sie, was Sie können!', 'Die Würfel sind gefallen – fangen wir an.'],
-        triffel:  ['Was für ein Wurf! Ein Triffel!', 'Volltreffer – direkt in die Mitte!'],
-        goodMove: ['Solider Zug. Der Druck steigt.', 'So spielt man an der Grenze!'],
-        strike:   ['Man steckt einen Treffer ein und macht weiter.', 'Das Feld ist weg, das Spiel noch lange nicht.'],
-        win:      ['Die Station bleibt in meinen Händen!', 'Starke Partie – aber der Sieg geht an mich.'],
-        lose:     ['Hut ab, Captain! Das war eine erstklassige Leistung.', 'Sie haben mich heute ausgespielt. Revanche!']
+        start:         ['Willkommen auf Deep Space Nine. Zeigen Sie, was Sie können!'],
+        triffel:       ['Was für ein Wurf! Ein Triffel!'],
+        goodMove:      ['Solider Zug. Der Druck steigt.'],
+        strike:        ['Man steckt einen Treffer ein und macht weiter.'],
+        playerTriffel: ['Volltreffer, Captain! Ein echter Triffel!'],
+        playerGood:    ['Starker Zug – das macht die Partie erst richtig spannend!'],
+        playerStrike:  ['Ein herber Rückschlag – aber geben Sie noch nicht auf.'],
+        win:           ['Die Station bleibt in meinen Händen!'],
+        lose:          ['Hut ab, Captain! Das war eine erstklassige Leistung.']
     },
     worf: {
-        start:    ['Heute ist ein guter Tag zum Würfeln!', 'Zeigen Sie Ehre am Spielbrett, Captain!'],
-        triffel:  ['Qapla’! Ein ruhmreicher Triffel!', 'Bei Kahless – fünf gleiche Würfel!'],
-        goodMove: ['Ein ehrenvoller Wurf!', 'Stark wie ein Bat’leth!'],
-        strike:   ['Ein Krieger fürchtet kein gestrichenes Feld!', 'Ohne Ehre ... aber notwendig.'],
-        win:      ['Qapla’! Der Sieg gehört mir!', 'Ein ruhmreicher Triumph!'],
-        lose:     ['Sie haben mit Ehre gekämpft und verdient gesiegt.', 'Ein würdiger Gegner. Ich fordere Revanche!']
+        start:         ['Heute ist ein guter Tag zum Würfeln!'],
+        triffel:       ['Qapla! Ein ruhmreicher Triffel!'],
+        goodMove:      ['Ein ehrenvoller Wurf!'],
+        strike:        ['Ein Krieger fürchtet kein gestrichenes Feld!'],
+        playerTriffel: ['Bei Kahless! Ein ruhmreicher Triffel, Captain!'],
+        playerGood:    ['Ein starker Schlag! Sie kämpfen mit Ehre!'],
+        playerStrike:  ['Ein Rückschlag – doch ein wahrer Krieger kämpft weiter!'],
+        win:           ['Qapla! Der Sieg gehört mir!'],
+        lose:          ['Sie haben mit Ehre gekämpft und verdient gesiegt.']
     },
     riker: {
-        start:    ['Na dann mal los – ich habe mein bestes Pokerface dabei.', 'Bereit für ein kleines Risiko, Captain?'],
-        triffel:  ['Jackpot! Ein Triffel wie aus dem Lehrbuch!', 'Manchmal zahlt sich ein mutiger Bluff eben aus!'],
-        goodMove: ['Nicht schlecht, oder?', 'Läuft wie geschmiert!'],
-        strike:   ['Tja, das Risiko ging diesmal daneben.', 'Schwamm drüber – nächste Runde wird besser.'],
-        win:      ['Ein klassischer Riker-Sieg! Nächste Runde?', 'Tja, Poker-Erfahrung zahlt sich eben aus.'],
-        lose:     ['Okay, die Runde geht klar an Sie, Captain!', 'Stark gespielt – meinen Respekt!']
+        start:         ['Na dann mal los – ich habe mein bestes Pokerface dabei.'],
+        triffel:       ['Jackpot! Ein Triffel wie aus dem Lehrbuch!'],
+        goodMove:      ['Nicht schlecht, oder?'],
+        strike:        ['Tja, das Risiko ging diesmal daneben.'],
+        playerTriffel: ['Wow, ein Triffel! Haben Sie gezinkte Würfel, Captain?'],
+        playerGood:    ['Oha – da muss ich wohl nachlegen!'],
+        playerStrike:  ['Autsch – das kenne ich nur zu gut.'],
+        win:           ['Ein klassischer Riker-Sieg! Nächste Runde?'],
+        lose:          ['Okay, die Runde geht klar an Sie, Captain!']
     },
     geordi: {
-        start:    ['Antriebe laufen auf 100 Prozent – viel Erfolg!', 'Mal sehen, was die Wahrscheinlichkeit heute hergibt.'],
-        triffel:  ['Unglaublich! Alle fünf Würfel in perfekter Resonanz!', 'Volle Energie – ein Triffel!'],
-        goodMove: ['Die Kalibrierung passt!', 'Sauberes Ergebnis!'],
-        strike:   ['Hmm, da muss ich wohl nochmal an den Relais schrauben.', 'Kein Problem, wir holen das wieder rein.'],
-        win:      ['Das war saubere Ingenieursarbeit!', 'Alle Systeme im grünen Bereich – Sieg!'],
-        lose:     ['Starke Leistung, Captain! Da waren meine Sensoren machtlos.', 'Glückwunsch – nächste Partie optimiere ich meine Taktik!']
+        start:         ['Antriebe laufen auf 100 Prozent – viel Erfolg!'],
+        triffel:       ['Unglaublich! Alle fünf Würfel in perfekter Resonanz!'],
+        goodMove:      ['Die Kalibrierung passt!'],
+        strike:        ['Hmm, da muss ich wohl nochmal an den Relais schrauben.'],
+        playerTriffel: ['Wahnsinn, Captain! Fünf Gleiche auf einen Schlag!'],
+        playerGood:    ['Sauberer Wurf! Ihre Sensoren sind heute scharf.'],
+        playerStrike:  ['Schade – das Feld musste wohl dran glauben.'],
+        win:           ['Das war saubere Ingenieursarbeit!'],
+        lose:          ['Starke Leistung, Captain! Da waren meine Sensoren machtlos.']
     }
 };
 
-const missingSamples = new Set();
-let activeAudio = null;
+// Cache geladener .txt-Sprüche pro "<opponentId>:<event>"
+const txtPoolCache = new Map();
 let lastNormalCommentAt = 0;
 
-function pickLine(opponentId, event) {
-    const charLines = VOICE_LINES[opponentId] || VOICE_LINES.data;
-    const pool = charLines[event];
-    if (!pool || pool.length === 0) return null;
+// --- WEB SPEECH API: DEUTSCHE STIMMEN ---
+let cachedVoices = [];
+function refreshVoices() {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    cachedVoices = window.speechSynthesis.getVoices() || [];
+}
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    refreshVoices();
+    window.speechSynthesis.onvoiceschanged = refreshVoices;
+}
+
+const FEMALE_HINTS = ['anna', 'petra', 'helena', 'shelley', 'sandy', 'katrin', 'vicki', 'marlene', 'female', 'frau'];
+const MALE_HINTS = ['markus', 'martin', 'viktor', 'yannick', 'stefan', 'hans', 'daniel', 'eddy', 'reed', 'male', 'mann'];
+
+function selectGermanVoice(opponent) {
+    if (cachedVoices.length === 0) refreshVoices();
+    const deVoices = cachedVoices.filter(v => v.lang && v.lang.toLowerCase().startsWith('de'));
+    if (deVoices.length === 0) return null;
+
+    const hints = opponent.gender === 'f' ? FEMALE_HINTS : MALE_HINTS;
+    const matched = deVoices.filter(v => hints.some(h => v.name.toLowerCase().includes(h)));
+    const pool = matched.length > 0 ? matched : deVoices;
+
+    // Deterministische Zuordnung pro Charakter-ID, damit jeder Offizier seine Stimme behält
+    let hash = 0;
+    for (let i = 0; i < opponent.id.length; i++) hash = (hash * 31 + opponent.id.charCodeAt(i)) >>> 0;
+    return pool[hash % pool.length];
+}
+
+function speakText(opponentId, text, onSpeakingChange) {
+    if (!globalSettings.sound) return false;
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        playCommlinkChirp();
+        return false;
+    }
+
+    const opp = getOpponentById(opponentId) || { id: 'data', gender: 'm', voice: { pitch: 1, rate: 1 } };
+    try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'de-DE';
+        const voice = selectGermanVoice(opp);
+        if (voice) utter.voice = voice;
+        utter.pitch = opp.voice?.pitch ?? 1.0;
+        utter.rate = opp.voice?.rate ?? 1.0;
+        utter.volume = 0.95;
+
+        utter.onstart = () => { if (onSpeakingChange) onSpeakingChange(true); };
+        utter.onend = () => { if (onSpeakingChange) onSpeakingChange(false); };
+        utter.onerror = () => { if (onSpeakingChange) onSpeakingChange(false); };
+
+        window.speechSynthesis.speak(utter);
+        return true;
+    } catch {
+        playCommlinkChirp();
+        return false;
+    }
+}
+
+/**
+ * Lädt sequentiell Textdateien: audio/voices/<folder>/<event>01.txt, 02.txt, ...
+ * Stoppt beim ersten 404 und cached die gefundenen Sprüche für diese Session.
+ */
+async function loadTxtPool(folder, event) {
+    const key = `${folder}:${event}`;
+    if (txtPoolCache.has(key)) return txtPoolCache.get(key);
+
+    const lines = [];
+    for (let i = 1; i <= 99; i++) {
+        const num = String(i).padStart(2, '0');
+        const path = `audio/voices/${folder}/${event}${num}.txt`;
+        try {
+            const resp = await fetch(path);
+            if (!resp.ok) break;
+            const text = (await resp.text()).trim();
+            if (text) lines.push(text);
+        } catch {
+            break;
+        }
+    }
+
+    txtPoolCache.set(key, lines);
+    return lines;
+}
+
+async function pickLineFromTxtOrDefault(opponentId, event) {
+    // 1. Charakter-spezifische .txt-Dateien: audio/voices/<opponentId>/<event>01.txt ...
+    let pool = await loadTxtPool(opponentId, event);
+
+    // 2. Fallback: gemeinsame .txt-Dateien: audio/voices/common/<event>01.txt ...
+    if (pool.length === 0) {
+        pool = await loadTxtPool('common', event);
+    }
+
+    // 3. Fallback: eingebaute Charakter-Sprüche
+    if (pool.length === 0) {
+        const charLines = DEFAULT_VOICE_LINES[opponentId] || DEFAULT_VOICE_LINES.data;
+        pool = charLines[event] || [];
+    }
+
+    if (pool.length === 0) return null;
     return pool[Math.floor(Math.random() * pool.length)];
 }
 
 /**
- * Versucht ein lokales Audio-Sample unter audio/voices/<opponentId>/<event>.(mp3|ogg)
- * abzuspielen. Gibt true zurück, wenn ein Sample gestartet wurde, sonst false.
+ * Löst eine Gegner-Reaktion aus: lädt denselben Text für Sprechblase & Browser-Sprachsynthese.
  */
-async function tryPlayLocalSample(opponentId, event) {
-    if (!globalSettings.sound) return false;
-
-    for (const ext of ['mp3', 'ogg']) {
-        const path = `audio/voices/${opponentId}/${event}.${ext}`;
-        if (missingSamples.has(path)) continue;
-
-        try {
-            const resp = await fetch(path, { method: 'HEAD' });
-            if (!resp.ok) {
-                missingSamples.add(path);
-                continue;
-            }
-            if (activeAudio) {
-                activeAudio.pause();
-                activeAudio.currentTime = 0;
-            }
-            activeAudio = new Audio(path);
-            activeAudio.volume = 0.85;
-            await activeAudio.play();
-            return true;
-        } catch {
-            missingSamples.add(path);
-        }
-    }
-    return false;
-}
-
-/**
- * Löst eine Gegner-Reaktion aus (Commlink-Text + lokales Sample oder LCARS-Funk-Chirp).
- */
-export async function triggerOpponentVoice(opponentId, event, onDisplay) {
+export async function triggerOpponentVoice(opponentId, event, onDisplay, onSpeakingChange = null) {
     if (!globalSettings.voiceLines) return;
 
-    const isPriority = ['start', 'triffel', 'win', 'lose'].includes(event);
+    const isPriority = ['start', 'triffel', 'playerTriffel', 'win', 'lose'].includes(event);
     const now = Date.now();
-    if (!isPriority && now - lastNormalCommentAt < 6500) {
+    if (!isPriority && now - lastNormalCommentAt < 5000) {
         return;
     }
     if (!isPriority) {
         lastNormalCommentAt = now;
     }
 
-    const text = pickLine(opponentId, event);
+    const text = await pickLineFromTxtOrDefault(opponentId, event);
     if (!text) return;
 
     if (onDisplay) {
         onDisplay(opponentId, text, event);
     }
 
-    const playedSample = await tryPlayLocalSample(opponentId, event);
-    if (!playedSample) {
-        playCommlinkChirp();
-    }
+    speakText(opponentId, text, onSpeakingChange);
 }

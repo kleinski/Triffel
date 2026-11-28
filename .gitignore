@@ -1,2 +1,3 @@
 *.pdf
-audio/voices/
+audio/voices/**/*.mp3
+audio/voices/**/*.ogg
