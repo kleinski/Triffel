@@ -49,3 +49,7 @@ Geordnete Aufgabenliste, priorisiert nach synergetischem Nutzen (erst saubere St
 - [x] Klassische LCARS-Sprechblase direkt neben dem animierten Gesicht des Gegners (feste Höhe gegen Layout-Sprünge).
 - [x] Textdatei-basierte Sprüche (`audio/voices/<gegner>/<event>01.txt`, `02.txt`, ...) + Browser-Sprachsynthese (`window.speechSynthesis`) mit charaktertypischem Pitch/Tempo — exakt derselbe Text wird gesprochen und angezeigt.
 - [x] Reaktionen sowohl auf Gegner-Züge (`start`, `triffel`, `goodMove`, `strike`, `win`, `lose`) als auch auf Spieler-Züge (`playerTriffel`, `playerGood`, `playerStrike`).
+
+## 8. Mobile-Optimierung (Smartphone / Hochformat)
+- [x] Obere Würfel-Sektion auf `< 640px` neu angeordnet (kompakte Action-Button-Leiste über den 5 zentrierten Würfeln, responsive Würfel- und Icon-Größen, 2-Spalten-Gegnergrid im Setup).
+- [x] Scoreboard auf Mobile per LCARS-Spieler-Tabs (Variante A) auf 5 gut tippbare Spalten fokussiert, inkl. automatischem Wechsel zum Gegner während seines Zugs und Rückwechsel nach 2 Sekunden.

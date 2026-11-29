@@ -877,3 +877,167 @@ input:checked + .slider:before {
     border-radius: 50%;
     border: none;
 }
+
+/* --- RESPONSIVE CONTROL DECK & MOBILE SCOREBOARD TABS --- */
+.control-deck {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.mobile-scoreboard-tabs {
+    display: none;
+}
+
+@media (max-width: 639px) {
+    body {
+        padding: 0.5rem !important;
+    }
+
+    .lcars-container {
+        padding: 0.65rem;
+        border-radius: 0.85rem;
+    }
+
+    /* Obere Sektion: Buttons als kompakte Top-Leiste über den Würfeln */
+    .control-deck {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        grid-template-areas:
+            "left right"
+            "center center";
+        row-gap: 0.75rem;
+        padding: 0.25rem !important;
+    }
+
+    .control-deck-left {
+        grid-area: left;
+    }
+
+    .control-deck-right {
+        grid-area: right;
+    }
+
+    .control-deck-center {
+        grid-area: center;
+        width: 100%;
+    }
+
+    .corner-button {
+        width: 38px;
+        height: 38px;
+        padding: 0.4rem;
+    }
+
+    .corner-button svg {
+        width: 19px;
+        height: 19px;
+    }
+
+    .dice-container {
+        gap: 0.45rem;
+    }
+
+    .dice {
+        width: 48px;
+        height: 48px;
+        font-size: 1.9rem;
+        padding: 0.35rem;
+    }
+
+    .lock-icon {
+        width: 16px;
+        height: 16px;
+        bottom: -4px;
+        right: -4px;
+    }
+
+    /* Kompaktere Gegner-Würfe & Sprechblase */
+    .ai-rolls-history {
+        gap: 0.4rem;
+        min-height: 54px;
+        font-size: 0.68rem;
+    }
+
+    .mini-die {
+        width: 19px;
+        height: 19px;
+        font-size: 0.7rem;
+    }
+
+    .commlink-bar {
+        gap: 0.6rem;
+        min-height: 56px;
+        font-size: 0.72rem;
+    }
+
+    .commlink-avatar .opponent-icon {
+        width: 40px;
+        height: 40px;
+    }
+
+    .commlink-bubble {
+        padding: 0.35rem 0.65rem;
+    }
+
+    /* Setup-Screen Gegner-Grid auf 2 Spalten */
+    .opponent-picker {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    /* Mobile Spieler-Tabs über dem Scoreboard */
+    .mobile-scoreboard-tabs {
+        display: flex;
+        gap: 0.5rem;
+        margin-bottom: 0.6rem;
+    }
+
+    .mobile-score-tab {
+        flex: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        padding: 0.5rem 0.6rem;
+        border-radius: 0.55rem;
+        border: 2px solid #384152;
+        background-color: #161a24;
+        color: var(--lcars-tan);
+        font-size: 0.74rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    .mobile-score-tab.active {
+        background-color: var(--lcars-blue);
+        color: var(--lcars-bg);
+        border-color: #99bbff;
+    }
+
+    .mobile-score-tab.is-turn:not(.active) {
+        border-color: var(--lcars-orange);
+    }
+
+    .mobile-tab-score {
+        font-size: 0.72rem;
+        opacity: 0.9;
+    }
+
+    /* Auf Mobile nur den aktiven Spieler im Scoreboard anzeigen */
+    #scoreboard.mobile-view-player [data-player="computer"],
+    #scoreboard.mobile-view-computer [data-player="player"] {
+        display: none;
+    }
+
+    .category-name {
+        font-size: 0.76rem;
+        padding: 0.4rem 0.45rem;
+    }
+
+    .score-cell {
+        min-width: 42px;
+        height: 36px;
+        font-size: 0.84rem;
+    }
+}

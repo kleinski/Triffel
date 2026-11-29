@@ -22,8 +22,11 @@ export const dom = {
     playerNameInput: document.getElementById('player-name'),
     rollButton: document.getElementById('roll-button'),
     diceElements: document.querySelectorAll('.dice'),
+    scoreboard: document.getElementById('scoreboard'),
     scoreboardHeader: document.getElementById('scoreboard-header'),
     scoreboardBody: document.getElementById('scoreboard-body'),
+    mobileTabPlayer: document.getElementById('mobile-tab-player'),
+    mobileTabComputer: document.getElementById('mobile-tab-computer'),
     rollsLeftIcons: document.getElementById('rolls-left-icons'),
     aiRollsHistory: document.getElementById('ai-rolls-history'),
     commlinkBar: document.getElementById('commlink-bar'),
@@ -130,8 +133,8 @@ export function buildScoreboard() {
     dom.scoreboardHeader.innerHTML = `
         <tr class="border-b-2 border-lcars-blue">
             <th class="p-2 text-left">KATEGORIE</th>
-            <th colspan="4" class="p-2 player-header player-divider" id="player-header-p1">${state.playerName.toUpperCase()}</th>
-            <th colspan="4" class="p-2 player-header player-divider" id="player-header-p2">
+            <th colspan="4" class="p-2 player-header player-divider" id="player-header-p1" data-player="player">${state.playerName.toUpperCase()}</th>
+            <th colspan="4" class="p-2 player-header player-divider" id="player-header-p2" data-player="computer">
                 <span class="opponent-header-inline" title="${opp.name} (${opp.difficultyLabel}) – ${opp.trait}">
                     ${oppIcon}
                     <span>${state.computerName.toUpperCase()}</span>
@@ -141,14 +144,14 @@ export function buildScoreboard() {
         </tr>
         <tr class="text-xs text-lcars-tan">
             <th class="p-1"></th>
-            <th class="p-1 font-normal player-divider">x1</th>
-            <th class="p-1 font-normal">x2 O-U</th>
-            <th class="p-1 font-normal">x2 U-O</th>
-            <th class="p-1 font-normal">x3 Wurf 1</th>
-            <th class="p-1 font-normal player-divider">x1</th>
-            <th class="p-1 font-normal">x2 O-U</th>
-            <th class="p-1 font-normal">x2 U-O</th>
-            <th class="p-1 font-normal">x3 Wurf 1</th>
+            <th class="p-1 font-normal player-divider" data-player="player">x1</th>
+            <th class="p-1 font-normal" data-player="player">x2 O-U</th>
+            <th class="p-1 font-normal" data-player="player">x2 U-O</th>
+            <th class="p-1 font-normal" data-player="player">x3 W1</th>
+            <th class="p-1 font-normal player-divider" data-player="computer">x1</th>
+            <th class="p-1 font-normal" data-player="computer">x2 O-U</th>
+            <th class="p-1 font-normal" data-player="computer">x2 U-O</th>
+            <th class="p-1 font-normal" data-player="computer">x3 W1</th>
         </tr>`;
 
     dom.scoreboardBody.innerHTML = '';
@@ -201,6 +204,54 @@ export function render() {
     highlightAvailableCells();
     updateTribbleStatus();
     renderAiRollsHistory();
+    updateMobileScoreTabs();
+}
+
+let mobileTabReturnTimer = null;
+
+export function setMobileScoreboardTab(tab) {
+    if (mobileTabReturnTimer) {
+        clearTimeout(mobileTabReturnTimer);
+        mobileTabReturnTimer = null;
+    }
+    const target = tab === 'computer' ? 'computer' : 'player';
+    if (dom.scoreboard) {
+        dom.scoreboard.classList.toggle('mobile-view-player', target === 'player');
+        dom.scoreboard.classList.toggle('mobile-view-computer', target === 'computer');
+    }
+    if (dom.mobileTabPlayer) dom.mobileTabPlayer.classList.toggle('active', target === 'player');
+    if (dom.mobileTabComputer) dom.mobileTabComputer.classList.toggle('active', target === 'computer');
+}
+
+export function scheduleMobileReturnToPlayer(delayMs = 2000) {
+    if (mobileTabReturnTimer) clearTimeout(mobileTabReturnTimer);
+    mobileTabReturnTimer = setTimeout(() => {
+        mobileTabReturnTimer = null;
+        if (state && state.currentPlayer === 'player') {
+            setMobileScoreboardTab('player');
+        }
+    }, delayMs);
+}
+
+export function updateMobileScoreTabs() {
+    if (!dom.mobileTabPlayer || !dom.mobileTabComputer || !state || !state.scores) return;
+
+    let playerTotal = 0;
+    let computerTotal = 0;
+    for (let i = 1; i <= 4; i++) {
+        const col = `col${i}`;
+        const mult = COLUMN_MULTIPLIERS[col];
+        playerTotal += calculateColumnTotals(state.scores.player[col]).grandTotal * mult;
+        computerTotal += calculateColumnTotals(state.scores.computer[col]).grandTotal * mult;
+    }
+
+    const opp = (state.computerOpponentId && getOpponentById(state.computerOpponentId)) || getOpponentByName(state.computerName);
+
+    dom.mobileTabPlayer.innerHTML = `<span>${state.playerName.toUpperCase()}</span><span class="mobile-tab-score">· ${playerTotal}</span>`;
+    dom.mobileTabComputer.innerHTML = `${createOpponentIconSVG(opp.id, 20)}<span>${state.computerName.toUpperCase()}</span><span class="mobile-tab-score">· ${computerTotal}</span>`;
+
+    dom.mobileTabPlayer.classList.toggle('is-turn', state.currentPlayer === 'player');
+    dom.mobileTabComputer.classList.toggle('is-turn', state.currentPlayer === 'computer');
 }
 
 export function renderAiRollsHistory() {

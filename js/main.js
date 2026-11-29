@@ -14,7 +14,8 @@ import {
     dom, buildScoreboard, render, getFinalScoresHTML,
     updateScoreModal, triggerConfetti, takeScreenshot,
     initTribbleMascots, petTribble, triggerTribbleAlertPulse,
-    renderOpponentPicker, showCommlinkMessage, setCommlinkSpeaking, resetCommlinkBar
+    renderOpponentPicker, showCommlinkMessage, setCommlinkSpeaking, resetCommlinkBar,
+    setMobileScoreboardTab, scheduleMobileReturnToPlayer
 } from './ui.js';
 import { getOpponentByName } from './opponents.js';
 import { triggerOpponentVoice } from './voices.js';
@@ -90,8 +91,10 @@ async function resumeSavedGame() {
         state.kept = [false, false, false, false, false];
         state.dice = [0, 0, 0, 0, 0];
         state.gamePhase = 'beforeRoll';
+        setMobileScoreboardTab('computer');
         computerTurn();
     } else {
+        setMobileScoreboardTab('player');
         render();
     }
 }
@@ -152,6 +155,7 @@ function initGame(playerName, startChoice = 'player', opponentChoice = 'random')
     setState(createInitialState(playerName, startChoice, opponentChoice));
     dom.gameContainer.classList.remove('hidden');
     buildScoreboard();
+    setMobileScoreboardTab(state.currentPlayer);
     resetCommlinkBar();
     triggerOpponentVoice(state.computerOpponentId, 'start', showCommlinkMessage, setCommlinkSpeaking);
     startTurn();
@@ -206,6 +210,7 @@ async function animateAndRollDice(diceToRollCount) {
 
 async function rollDice() {
     if (state.rollsLeft <= 0 || state.currentPlayer !== 'player' || state.gamePhase === 'rolling') return;
+    setMobileScoreboardTab('player');
 
     const diceToRollCount = state.kept.filter(k => !k).length;
     if (diceToRollCount === 0 && state.rollsLeft > 0) {
@@ -308,9 +313,13 @@ async function selectScore(category, column) {
 }
 
 function endTurn() {
+    const previousPlayer = state.currentPlayer;
     state.turnsPlayed = (state.turnsPlayed || 0) + 1;
     state.turn = Math.floor(state.turnsPlayed / 2) + 1;
     state.currentPlayer = state.currentPlayer === 'player' ? 'computer' : 'player';
+    if (previousPlayer === 'computer' && state.currentPlayer === 'player') {
+        scheduleMobileReturnToPlayer(2000);
+    }
     startTurn();
 }
 
@@ -364,6 +373,7 @@ async function executeComputerMove(move, turnId = null) {
 async function computerTurn() {
     const turnId = state.turnId++;
     const kiPlayer = new KniffelAI(state.scores.computer, state.aiDifficulty || 'max');
+    setMobileScoreboardTab('computer');
 
     let rollsRemaining = 3;
     let currentDice = [];
@@ -695,6 +705,12 @@ function bindEvents() {
     });
 
     dom.rollButton.addEventListener('click', rollDice);
+    if (dom.mobileTabPlayer) {
+        dom.mobileTabPlayer.addEventListener('click', () => setMobileScoreboardTab('player'));
+    }
+    if (dom.mobileTabComputer) {
+        dom.mobileTabComputer.addEventListener('click', () => setMobileScoreboardTab('computer'));
+    }
     dom.helpButton.addEventListener('click', () => dom.helpModal.classList.remove('hidden'));
     dom.closeHelpButton.addEventListener('click', () => dom.helpModal.classList.add('hidden'));
 
