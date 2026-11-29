@@ -1,3 +1,4 @@
 *.pdf
 audio/voices/**/*.mp3
 audio/voices/**/*.ogg
+.DS_Store
